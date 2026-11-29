@@ -1,132 +1,70 @@
 {
- "bench": {
-  "proxy_fresh": {
-   "pool": 621,
-   "resolving": 554,
-   "working_proxies": 66
-  },
-  "queries": {
-   "neutral": 800,
-   "reference": 785
-  },
-  "scores": {
-   "adult": {
-    "gains": 7,
-    "last": 342,
-    "last_fp": 69,
-    "losses": 0,
-    "n": 398,
-    "new": 349,
-    "new_fp": 71,
-    "new_open_ref_blocks": 25,
-    "ref": 303
-   },
-   "benign": {
-    "gains": 0,
-    "last": 9,
-    "last_fp": 1,
-    "losses": 0,
-    "n": 249,
-    "new": 9,
-    "new_fp": 1,
-    "new_open_ref_blocks": 2,
-    "ref": 10
-   },
-   "proxy": {
-    "gains": 0,
-    "last": 60,
-    "last_fp": 4,
-    "losses": 0,
-    "n": 69,
-    "new": 60,
-    "new_fp": 4,
-    "new_open_ref_blocks": 7,
-    "ref": 63
-   },
-   "proxy_fresh": {
-    "gains": 0,
-    "last": 53,
-    "last_fp": 4,
-    "losses": 0,
-    "n": 66,
-    "new": 53,
-    "new_fp": 4,
-    "new_open_ref_blocks": 8,
-    "ref": 57
-   }
-  }
- },
  "build": {
-  "bypass": 19578,
-  "final": 1387482,
-  "hagezi_doh_vpn": 16640,
+  "bypass": 19550,
+  "final": 1388417,
+  "hagezi_doh_vpn": 16602,
   "hand_list": 28,
-  "list_a": 99934,
-  "list_b": 493759,
+  "list_a": 102269,
+  "list_b": 494863,
   "list_c": {
    "raw": 4591378,
    "without_blogspot": 965958
   },
-  "loop_block_extra": 5836,
-  "loop_bypass_extra": 2903,
+  "loop_block_extra": 5871,
+  "loop_bypass_extra": 2913,
   "nrd": {
-   "days_found": 9,
+   "days_found": 10,
    "days_requested": 14,
-   "entries": 904
+   "entries": 970
   },
   "pax_always": 92,
   "pax_zones": 3,
   "single_label": 4,
-  "union": 1395581,
+  "union": 1396576,
   "verified_block_extra": 8690,
   "verified_bypass_extra": 313
  },
  "code": "a3c1fef47d1268727f25325b28124407210d9f87",
  "discovery": {
-  "certificates": 20,
-  "chrome_ranked": 4706,
-  "curated": 2616,
-  "links": 2506,
+  "certificates": 1222,
+  "chrome_ranked": 4769,
+  "curated": 2620,
+  "links": 1902,
   "lookalikes": 3000,
-  "majestic": 743,
-  "new_registrations": 577,
-  "project_sites": 932,
-  "ranked": 2011,
+  "majestic": 744,
+  "new_registrations": 626,
+  "project_sites": 926,
+  "ranked": 2022,
   "vpn_category": 6026
  },
  "entries": {
-  "pax-block": 1387482,
-  "pax-bypass": 19578,
-  "pax-nrd": 904
+  "pax-block": 1388417,
+  "pax-bypass": 19550,
+  "pax-nrd": 970
  },
- "failures": [],
- "finished_at": "2026.1128.1136",
+ "failures": [
+  "1 known-good sites would be blocked"
+ ],
+ "finished_at": "2026.1129.1136",
  "known_good": {
-  "encoded": null,
-  "known_good_blocked": 0,
+  "encoded": "H4sIAAAAAAACA4tWKs7MS9RLzs/VS85TigUA1/N2Xw8AAAA=",
+  "known_good_blocked": 1,
   "uk57_blocked": 0
  },
- "last_version": "2026.1127.1141",
- "ok": true,
- "started_at": "2026.1128.1116",
- "top10k": {
-  "confirmed": 0,
-  "encoded_held": "H4sIAAAAAAACA0WPQZLDIAwE/5LzhnP+spWDELKN10IuJLxxXh9IoHKb1ow08HuBDN6SORS+/Lzpcbs5Fh8bHsFrtzweGNKArZCeasSOqXFhv9Ewy/PZDnVEmGjPpOMQLrBbyVFHaTBx617FBMkidB3AYpp7ZCqrLD21EkoyQBt9f2WW0jXz95FsuHSpBJDNQfuUllxmuJ69yGSfY95qsEGGg9Ri3doEoU3Z+VydAzlE+B+dj4Wp8rfsBImK8MH7C5sB41VYAQAA",
-  "held_back": 24,
-  "new_blocks": 0,
-  "unconfirmed": 0
- },
+ "last_version": "2026.1128.1116",
+ "ok": false,
+ "started_at": "2026.1129.1122",
  "verification": {
-  "added_proxy": 21,
-  "added_restricted": 186,
-  "checked": 976,
-  "proxy_checked": 73,
-  "proxy_gone": 81,
+  "added_proxy": 11,
+  "added_restricted": 35,
+  "checked": 321,
+  "proxy_checked": 109,
+  "proxy_gone": 130,
   "rechecked_dropped": 1,
   "waiting": {
-   "proxy": 81,
+   "proxy": 130,
    "restricted": 0
   }
  },
- "version": "2026.1128.1116"
+ "version": "2026.1129.1122"
 }
