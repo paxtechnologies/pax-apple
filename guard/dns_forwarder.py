@@ -865,8 +865,14 @@ class Policy:
 
     def __init__(self, blocked=(), exceptions=(), categories=(), restricted=(),
                  restricted_rules=(), never_except=None, youtube_restricted: bool = True,
-                 family_layer: bool = False):
+                 family_layer: bool = False, chatgpt_allowed: bool = False):
         from domain_matcher import SmallSuffixSet
+        # v0.8.39: True only once the user's named "ChatGPT and OpenAI" exception has
+        # waited out the full turn-off wait (pax-guard decides). It frees exactly
+        # pax_restricted.chatgpt_covers() names, and only where every list hit is one of
+        # those names; the restricted-content rules still win. Callers also leave those
+        # names out of `restricted` while it is on.
+        self.chatgpt_allowed = chatgpt_allowed is True
         # v0.8.18: True = the user turned on the extra family-filter layer
         # (Advanced): allowed queries go to the family chain, not the primary one.
         self.family_layer = bool(family_layer)
@@ -1069,9 +1075,11 @@ class Forwarder:
         if name in p.restricted or any(r.match(name) for r in p.restricted_rules):
             return "block", "restricted:category"
         pax_allowed = f is not None and f.allowed(name)
+        # v0.8.39: the user's "ChatGPT and OpenAI" exception, once its wait is over.
+        chatgpt = bool(getattr(p, "chatgpt_allowed", False)) and self.chatgpt_only(name, p)
         if f is not None and not pax_allowed:
             hit = f.restricted_by(name)
-            if hit:
+            if hit and not chatgpt:
                 return "block", f"restricted:{hit}"
         if name in p.exceptions and not (p.never_except is not None and p.never_except(name)):
             return "forward", "exception"
@@ -1083,9 +1091,37 @@ class Forwarder:
             if pax_allowed:
                 return "forward", "allowlist"
             hit = f.overridable_by(name)
-            if hit:
+            if hit and not chatgpt:
                 return "block", f"list:{hit}"
+        if chatgpt:
+            return "forward", "chatgpt-exception"
         return "forward", ""
+
+    def chatgpt_only(self, name: str, policy: Policy | None = None) -> bool:
+        """v0.8.39: `name` is covered by the "ChatGPT and OpenAI" exception AND nothing
+        but that exception's own names blocks it: no restricted-content rule (hand list,
+        top-level domains, name rules), no keyword or name rule, and every list entry that
+        matches is itself a ChatGPT/OpenAI name. Anything else keeps it blocked."""
+        import pax_restricted as pr
+        p = policy if policy is not None else self.policy
+        if not pr.chatgpt_covers(name):
+            return False
+        if p.never_except is not None and p.never_except(name):
+            return False
+        if any(r.match(name) for r in p.restricted_rules):
+            return False
+        f = self.filters
+        if f is None:
+            return True
+        for group in (f.restricted, f.block):
+            for m in group:
+                hit = m.match(name)
+                if hit and not pr.chatgpt_covers(str(hit)):
+                    return False
+        for rules in (f.keyword_rules, f.name_rules, f.bypass_rules):
+            if any(r.match(name) for r in rules):
+                return False
+        return True
 
     def youtube_unrestricted(self, name: str, policy: Policy | None = None) -> bool:
         """v0.8.6: a YouTube name while the user has Restricted Mode off. Only

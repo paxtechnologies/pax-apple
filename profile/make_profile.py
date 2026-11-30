@@ -419,7 +419,12 @@ def build_mac_self_lock(opts: ProfileOptions) -> GeneratedProfile:
                 "edge": _validate_extension_id(opts.blur_edge_id or mac_policies.BLUR_EDGE_ADDONS_ID)}
     bypass = mac_policies.bypass_hosts() if opts.block_bypass_sites else []
     # v0.8.1: remote AI browsers (ChatGPT, Manus) in every managed browser too, always.
-    bypass = bypass + [h for h in mac_policies.remote_ai_hosts() if h not in bypass]
+    # v0.8.39: except ChatGPT's and OpenAI's own names. This profile is fixed at set-up, so a
+    # browser rule here would outlast the user's "ChatGPT and OpenAI" exception. They stay
+    # blocked by default for every browser by pax-guard (its DNS forwarder, which managed
+    # browsers must use, and /etc/hosts), which also lifts the block only after the wait.
+    bypass = bypass + [h for h in mac_policies.remote_ai_hosts()
+                       if h not in bypass and not pr.chatgpt_covers(h)]
     # v0.8.6: with local DNS, pax-guard enforces YouTube Restricted Mode for every
     # browser and app (and can switch it off); a browser policy would override that.
     youtube = (mac_policies.YOUTUBE_STRICT if opts.mac_dns == "profile" and opts.youtube_restricted

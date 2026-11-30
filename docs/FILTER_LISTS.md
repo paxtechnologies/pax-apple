@@ -105,15 +105,51 @@ service is blocked. Manus (a cloud-computer agent) falls under the same rule.
 `pax-dns/lists/remote-ai-browsers.txt`: chatgpt.com, chat.openai.com, ios.chat.openai.com,
 android.chat.openai.com, desktop.chat.openai.com, oaiusercontent.com, oaistatic.com and manus.im, plus a
 few exact subdomains for the Mac's /etc/hosts layer (ab.chatgpt.com, cdn.oaistatic.com,
-files.oaiusercontent.com, api.manus.im). **openai.com itself (docs, API, platform) is not blocked**; only
-its chat.* hosts are. Always on and restricted, like the media converters: an exception never frees it and
-an exception request is refused with PAX-DNS-010.
+files.oaiusercontent.com, api.manus.im). openai.com as a whole (every subdomain) has been blocked too since
+24 Oct 2026, through `lists/pax-always.txt` in the pax-block filter pack (ChatGPT agent/Operator and Atlas drive
+a browser). Always on and restricted, like the media converters: an exception never frees them and an
+exception request is refused with PAX-DNS-010, **except the one named exception below (v0.8.39)**.
+
+### "ChatGPT and OpenAI", the one named exception (v0.8.39, Mac only)
+
+Ruben, 30 Nov 2026: ChatGPT and OpenAI stay blocked by default, because agent mode is a browser inside a
+browser that Pax can't control; a user who wants them may allow them, **only after their full turn-off wait**,
+and blocking them again is **instant**.
+
+* **What it covers:** exactly `chatgpt.com`, `openai.com`, `oaistatic.com`, `oaiusercontent.com` and their
+  subdomains (`pax_restricted.chatgpt_covers`, the same list in `ChatGPTException.swift`; a test checks they
+  agree), plus the ChatGPT desktop app (`com.openai.chat` only). Not ChatGPT Atlas (a browser), not Manus,
+  not any other always-blocked site: those still get PAX-DNS-010.
+* **Asking:** Settings › Advanced › *ChatGPT and OpenAI* › *Allow after my turn-off wait*, or an exception for
+  any one of its names in Blocked Sites (it becomes this request; it never becomes a plain allow-list entry).
+  The trusted person is emailed first; if that email can't go, nothing starts (PAX-ESCROW-010). Then the
+  user's full turn-off wait (the account's `blocklist_delay` on the server; pax-guard's own wait on a Mac with
+  its own key). It can be cancelled any time during the wait.
+* **Blocking again:** *Block again* (or removing one of its names from Allowed) is instant and cancels a
+  waiting request.
+* **Where it is kept:** a Mac with its own key: pax-guard's `state/blocklist.json` (`chatgpt_allowed`, action
+  `chatgpt_allow`). Pax server: the account's `block_chatgpt_openai` (category `chatgpt_openai`, action
+  `chatgpt_openai_off`), sent to pax-guard in `/v1/guard/config` › `categories.chatgpt_openai` (true =
+  blocked; pax-guard treats anything but an explicit `false` as blocked). It is never in the DoH feed or the
+  allow-list, so **iPhones and iPads keep ChatGPT and OpenAI blocked** (their web filter and app block are
+  fixed at set-up anyway).
+* **What changes when it is on:** pax-guard leaves these names out of `/etc/hosts` and the forwarder's
+  restricted names, and its forwarder lets a name through only when every list entry that matches it is one of
+  these names (a filter pack listing them again doesn't override the user's choice, and a pack can never turn
+  it on). The restricted-content rules (hand list, top-level domains, name rules) still win. The ChatGPT app is
+  no longer quarantined and can be installed through Pax.
+* **Mac profile:** from 0.8.39, new set-ups leave ChatGPT's and OpenAI's names out of the browsers'
+  `URLBlocklist`/`WebsiteFilter` (the profile is fixed at set-up and would outlast the exception). They stay
+  blocked by default in every browser through pax-guard (managed browsers must use the system resolver, which
+  is pax-guard's forwarder, and /etc/hosts). **Macs set up before 0.8.39** keep the old browser rule: with the
+  exception on, Safari and the ChatGPT app work, but Chrome, Edge, Brave and Firefox keep blocking ChatGPT until
+  Pax is set up again.
 
 | Where | How |
 |---|---|
 | Mac, DNS | pax-guard's forwarder (suffix match, so every subdomain) and pax-dns |
 | Mac, /etc/hosts | every listed name and its www. name |
-| Mac, browsers | Chrome/Edge/Brave/Chromium `URLBlocklist` and Firefox `WebsiteFilter` (profile) |
+| Mac, browsers | Chrome/Edge/Brave/Chromium `URLBlocklist` and Firefox `WebsiteFilter` (profile); from 0.8.39 Manus only (ChatGPT/OpenAI are pax-guard's, see above) |
 | Mac, apps | pax-guard kills and quarantines the ChatGPT desktop app (`com.openai.chat`, also matched as `ChatGPT.app`), `ChatGPT Atlas.app` and `Manus.app`, the same way as the unmanageable browsers |
 | iPhone/iPad, web | the 8 domains above in the web filter's `DenyListURLs`, always (`profile/remote_ai_browsers.py`) |
 | iPhone/iPad, apps | `blockedAppBundleIDs` (and the legacy key) in `com.apple.applicationaccess`: `com.openai.chat` (ChatGPT) and `tech.butterfly.app` (Manus), always, even without the default bypass-app list. Supervised devices only |

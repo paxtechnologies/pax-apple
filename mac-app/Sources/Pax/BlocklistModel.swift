@@ -227,8 +227,13 @@ final class BlocklistModel: ObservableObject {
             do {
                 let r = try await c.requestAllow(site)
                 apply(r.list)
-                notice = "\(site) will be allowed in \(Countdown.string(seconds: r.request.seconds_remaining)). "
-                    + "You can cancel any time before then."
+                if ChatGPTException.covers(site) {
+                    // v0.8.39: one of ChatGPT's or OpenAI's names starts the named exception.
+                    notice = ChatGPTException.exceptionNotice(seconds: r.request.seconds_remaining)
+                } else {
+                    notice = "\(site) will be allowed in \(Countdown.string(seconds: r.request.seconds_remaining)). "
+                        + "You can cancel any time before then."
+                }
             } catch {
                 let e = PaxErrorClassifier.classify(error)
                 if e.isRestrictedSite {

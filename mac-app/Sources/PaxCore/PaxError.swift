@@ -160,6 +160,10 @@ public enum PaxErrorCatalog {
                      message: "Pax noticed a change after installing and put its protection back.",
                      action: "Your trusted person has been told. Installer packages now wait like turning Pax off on this Mac.",
                      cause: "v0.8.34: after a trusted-team .pkg, PkgIntegrity.check found a problem (pax-guard not loaded, its files changed, tamper snapshot changed, profile missing, profiles or system extensions changed, the enforcement cycle had to put hosts/pf/DNS/apps/VPN back, DNS canary or runtime failed). Protection re-applied, tamper log install:pkg_check_failed, partner email, state/pkg-fastpath.json off."),
+        PaxErrorInfo(code: "PAX-MAC-034",
+                     message: "Set-up stopped part-way, and Pax's background protection is still on this Mac.",
+                     action: "Your account can still make changes. Choose Finish set-up in Pax, or copy the details and send them to us.",
+                     cause: "v0.8.39 (T0031): set-up failed and MacLockdown.rollback ran, but its check after the uninstaller (the installed one, else the one inside Pax.app) didn't prove every part gone: launchctl print system/org.paxpeace.pax-guard not 'could not find service', /Library/LaunchDaemons/org.paxpeace.pax-guard.plist or /Library/PaxGuard still there, or the hosts block still in /etc/hosts (a check that can't run counts as still there). MacLockdownError.rollbackIncomplete; Technical lists what was left and the uninstaller's exit status. The user is still an administrator, so Home shows \"Set-up didn't finish\" and Finish set-up replaces the leftover."),
         PaxErrorInfo(code: "PAX-IOS-001",
                      message: "Pax needs Apple Configurator for this.",
                      action: "Install Apple Configurator from the Mac App Store, then choose Apple Configurator > Install Automation Tools.",
@@ -654,6 +658,7 @@ public enum PaxErrorClassifier {
         case .demotionFailed: return "PAX-MAC-008"
         case .otherAdminFailed: return "PAX-MAC-003"
         case .stillAdmin: return "PAX-MAC-009"
+        case .rollbackIncomplete: return "PAX-MAC-034"        // v0.8.39 (T0031)
         case .rolledBack(let step, let why):
             if let c = PaxErrorCatalog.code(in: why) { return c }
             switch step {

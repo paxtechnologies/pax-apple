@@ -410,6 +410,66 @@ phone's protection: if anything offers to erase, remove or "set up again" a prot
     phone and cancel it: the wait shows and works as before. On an account with exactly one USB-set-up phone
     that is checking in, the restored phone shows *Protected* straight away without plugging in.
 
+### v0.8.39: a set-up that stops part-way never leaves Pax's background protection behind (T0031)
+
+Use a spare admin account or a test Mac (it needs set-ups that fail on purpose). Keep Terminal open as
+another administrator to look, not to fix: `sudo launchctl print system/org.paxpeace.pax-guard`,
+`ls /Library/PaxGuard /Library/LaunchDaemons/org.paxpeace.pax-guard.plist`, `grep -c "BEGIN PAX" /etc/hosts`,
+`dscl . -read /Users/paxadmin`, `sudo profiles show -type configuration | grep paxpeace`.
+
+48. **Installer fails after starting the guard**: start *Protect my Mac*; while "Starting Pax's background
+    protection…" shows, make the daemon fail its last check (e.g. `sudo launchctl bootout
+    system/org.paxpeace.pax-guard` in the 2 seconds after it loads, so the script ends with PAX-GUARD-005).
+    Expected: the error card (PAX-GUARD-005), the account is still an administrator, and none of these are
+    left: the daemon, the plist, /Library/PaxGuard, the hosts block, paxadmin, the Pax profile. *Copy
+    details* shows the installer's "partial install undone" line.
+49. **Undo can't finish**: repeat 48 but make the removal fail (e.g. `sudo chflags schg
+    /Library/LaunchDaemons/org.paxpeace.pax-guard.plist` from Terminal while the progress bar runs; undo it
+    afterwards with `sudo chflags noschg …`). Expected: PAX-MAC-034 "Set-up stopped part-way, and Pax's
+    background protection is still on this Mac." with *Copy details* listing what was left and the
+    uninstaller's exit status. Nothing is silent.
+50. **Set-up didn't finish**: leave the Mac as 49 left it (or reproduce T0031 on 0.8.37: admin account, no
+    paxadmin, no Pax profile, pax-guard running, key on the Pax server). Delete the app's preferences
+    (`defaults delete org.paxpeace.Pax`), open the 0.8.39 DMG, choose *This Mac*. Expected: "Set-up didn't
+    finish" / "Pax started setting up this Mac but didn't finish, so this Mac isn't protected yet. Your
+    account can still make changes." with one button, *Finish set-up*, and never "Pax is still protecting
+    this Mac". *Finish set-up* opens the normal set-up; it completes and replaces the leftover guard
+    (`launchctl print` shows the new version; one hosts block; Home *Protected*). No screen offers removal.
+51. **Real protection unchanged (v0.8.34 cleaner-app case)**: on a Mac Pax protects with the key on the Pax
+    server (everyday account Standard), delete Pax.app and its preferences, reinstall: still "Pax is still
+    protecting this Mac. Open the Pax account you set it up with, or contact hello@paxpeace.com." and no
+    set-up. With the key on this Mac: reconnects to Home as before. Check that `system_profiler
+    SPConfigurationProfileDataType` run as the Standard user lists the Pax profile (if it doesn't, the
+    unfinished state still can't show, because the account isn't an administrator, but note it for support).
+
+### v0.8.39: "ChatGPT and OpenAI" after the turn-off wait (Mac only)
+
+Use a test account with a short wait (test server `PAX_MIN_WAIT_SECONDS`), a trusted person's inbox, and both
+a Mac with its own key and one with the key on the Pax server.
+
+52. **Blocked by default**: chatgpt.com, chat.openai.com, platform.openai.com, cdn.oaistatic.com don't open in
+    Safari, Chrome, Firefox (DNS + hosts); the ChatGPT app (`com.openai.chat`) is quarantined; Settings ›
+    Advanced › *ChatGPT and OpenAI* reads *Blocked* with "Pax blocks ChatGPT and OpenAI because their agent mode
+    is a browser inside a browser that Pax can't filter." Installing ChatGPT through Pax is refused.
+53. **Ask**: *Allow after my turn-off wait* › "Allow ChatGPT and OpenAI?" › *Start my wait*. The trusted
+    person gets "… asked to allow ChatGPT and OpenAI on their Mac …" before the countdown shows ("Allowed in
+    …"). Turn the network off first and try again: nothing starts (PAX-ESCROW-010), Pax keeps trying. During
+    the wait nothing opens. *I've changed my mind* cancels it.
+54. **After the wait**: Settings reads *Allowed* ("Allowed on this Mac. Everything else Pax always blocks stays
+    blocked."). ChatGPT and openai.com open in Safari and, on a Mac set up with 0.8.39, in Chrome and Firefox
+    too (a Mac set up earlier keeps them blocked in Chrome/Edge/Brave/Firefox; note it). The ChatGPT app can be
+    installed through Pax and isn't quarantined. Still blocked: manus.im, ChatGPT Atlas, every other
+    always-blocked site; an exception for manus.im still says "This site is in a category Pax always blocks…".
+55. **Block again**: *Block again*: chatgpt.com stops resolving straight away (after the browser's own cache,
+    at most a minute), the hosts block has the names again, the ChatGPT app is quarantined on the next sweep.
+56. **Blocked Sites route**: Blocked Sites › *Allow a site* › `chatgpt.com`: "ChatGPT and OpenAI will be allowed
+    on this Mac in …" (one request, the same as 53; no PAX-DNS-010). Removing `openai.com` from Allowed blocks
+    them again at once.
+57. **Filter pack update**: with the exception on, trigger a filter pack check (Settings › Advanced › Filter
+    lists): ChatGPT stays allowed; with it off, the pack can't allow it.
+58. **iPhone/iPad unchanged**: on a phone on the same account, ChatGPT and openai.com stay blocked with the
+    exception on (web filter, app block and Pax DNS).
+
 
 ## iPhone / iPad
 

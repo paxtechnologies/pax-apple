@@ -23,6 +23,10 @@ can reach it; nothing on it can weaken Pax faster than the wait allows:
                             / {adblock: bool}               (v0.8.7, local escrow)
                             / {family_layer: bool}          (v0.8.18, local escrow:
                               on at once; off waits like a removal)
+                            / {chatgpt_openai: bool}        (v0.8.39, local escrow:
+                              true asks for the one named exception "ChatGPT and
+                              OpenAI": partner first, then the full wait; false
+                              blocks them again at once)
   installs.start {path, choice?, update_only?} / installs.status / installs.updates /
   system_updates.check / system_updates.status / system_updates.install {label}
                             (v0.8.33 Pax-approved installs and updates: signed,

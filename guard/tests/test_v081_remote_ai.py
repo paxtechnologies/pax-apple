@@ -5,7 +5,9 @@ ChatGPT's "Work" cloud browser is a remote computer the user can take over,
 which goes round the filter, so the whole service is blocked (Manus too): in
 the DNS forwarder, in /etc/hosts and, for the desktop apps, by quarantine like
 the unmanageable browsers. Exceptions are refused (PAX-DNS-010). openai.com
-itself (docs, API) is not blocked."""
+itself (docs, API) is not in this list (since 24 Oct 2026 it is in lists/pax-always.txt).
+v0.8.39: ChatGPT and OpenAI can be allowed as one named exception after the full wait
+(test_v0839_chatgpt.py); Manus and every other always-blocked site cannot."""
 import sys
 from pathlib import Path
 
@@ -58,13 +60,17 @@ def test_forwarder_blocks_the_service_and_subdomains(tmp_path, bundled_filters):
 
 def test_exceptions_for_remote_ai_are_refused(tmp_path, bundled_filters):
     g = guard_with(tmp_path, bundled_filters, FakeCleanBrowsing())
-    for domain in ("chatgpt.com", "www.chatgpt.com", "chat.openai.com", "ios.chat.openai.com",
-                   "files.oaiusercontent.com", "manus.im"):
+    for domain in ("manus.im", "api.manus.im"):
         assert allow(g, domain) == {"ok": False, "code": "PAX-DNS-010", "error": MESSAGE}, domain
     assert g.blocklist.view()["pending"] == []
-    # openai.com itself can still get an exception (after the wait).
-    r = allow(g, "platform.openai.com")
-    assert r["ok"] and r["request"]["seconds_remaining"] > 0
+    # v0.8.39: ChatGPT's and OpenAI's names start the one named exception ("ChatGPT and
+    # OpenAI", the full wait) instead; never a plain allow-list entry (test_v0839_chatgpt.py).
+    for domain in ("chatgpt.com", "www.chatgpt.com", "chat.openai.com", "files.oaiusercontent.com",
+                   "platform.openai.com"):
+        r = allow(g, domain)
+        assert r["ok"] and r["request"]["action"] == "chatgpt_allow", domain
+        assert r["request"]["seconds_remaining"] > 0
+    assert g.blocklist.view()["pending"] == [] and g.blocklist.allowed() == []
 
 
 @pytest.mark.parametrize("folder,bid", [

@@ -615,8 +615,12 @@ class AppInstaller:
     def __init__(self, run, processes, *, applications: str = APPLICATIONS, staging: str = STAGING,
                  state_file: Path | None = None, log=print, clock=time.time,
                  blocked_entries=lambda: [], deny_file: Path = DENY_FILE, require_root_owner: bool = True,
-                 trusted_teams_file: Path = TRUSTED_TEAMS_FILE, pkg_hooks=None):
+                 trusted_teams_file: Path = TRUSTED_TEAMS_FILE, pkg_hooks=None,
+                 chatgpt_allowed=lambda: False):
         self.run = run
+        # v0.8.39: True only while the user's "ChatGPT and OpenAI" exception is in effect;
+        # then the ChatGPT app (its own bundle ID only) may be installed like any app.
+        self.chatgpt_allowed = chatgpt_allowed
         self.processes = processes
         self.applications = applications
         self.staging = staging
@@ -938,11 +942,18 @@ class AppInstaller:
                   (gc.UNMANAGEABLE_BROWSERS, "a browser Pax can't apply its rules to"),
                   (gc.VM_APPS, "a virtual machine app"),
                   (gc.BYPASS_APPS, None))
+        chatgpt = False
+        try:
+            chatgpt = self.chatgpt_allowed() is True
+        except Exception:  # noqa: BLE001 - can't tell: it stays refused
+            chatgpt = False
         for apps, label in groups:
             for a in apps:
                 hit = lbid in (b.lower() for b in a.bundle_ids) or (
                     any(n in (x.lower() for x in a.app_names) for n in names)
                     and lbid not in MANAGED_BROWSER_BUNDLE_IDS)
+                if hit and chatgpt and gc.chatgpt_app_excepted(a, lbid):
+                    continue
                 if hit:
                     return label or _bypass_label(a)
         # 3. app-install-deny.txt (remote desktop, rented Macs, mesh VPNs, proxies)

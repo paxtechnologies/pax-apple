@@ -196,6 +196,8 @@ public struct GuardClient: Sendable {
         public let family_layer_local: Bool?
         /// v0.8.18: a waiting request to turn it off (partner first, then the wait).
         public let family_layer_pending: BlocklistRequest?
+        /// v0.8.39: the named "ChatGPT and OpenAI" exception. nil from an older pax-guard.
+        public var chatgpt_openai: ChatGPTView? = nil
         public init(youtube_restricted: Bool, youtube_available: Bool? = true,
                     adblock: Bool? = nil, adblock_local: Bool? = nil,
                     pax_max: PaxMaxView? = nil, family_layer: Bool? = nil,
@@ -319,6 +321,26 @@ public struct GuardClient: Sendable {
 
     public func setFamilyLayer(_ on: Bool) async throws -> FamilyLayerResult {
         try decode(FamilyLayerResult.self, try await call(["cmd": "settings.set", "family_layer": on]))
+    }
+
+    /// v0.8.39: pax-guard's view of the "ChatGPT and OpenAI" exception.
+    public struct ChatGPTView: Decodable, Sendable, Equatable {
+        /// True only once the full turn-off wait is over.
+        public let allowed: Bool
+        /// True when pax-guard holds it (this Mac's own key); false: the Pax account does.
+        public let local: Bool?
+        public let pending: BlocklistRequest?
+        public init(allowed: Bool, local: Bool? = true, pending: BlocklistRequest? = nil) {
+            self.allowed = allowed
+            self.local = local
+            self.pending = pending
+        }
+    }
+
+    /// v0.8.39 (this Mac's own key): true asks for the exception (trusted person first,
+    /// then the full turn-off wait); false blocks ChatGPT and OpenAI again at once.
+    public func setChatGPT(allowed: Bool) async throws -> FamilyLayerResult {
+        try decode(FamilyLayerResult.self, try await call(["cmd": "settings.set", "chatgpt_openai": allowed]))
     }
 
     // MARK: v0.8.7 Blocked apps (local escrow)

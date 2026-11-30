@@ -67,10 +67,14 @@ def test_mac_browsers_block_remote_ai():
     gp = build()
     for d in CHROMIUMS:
         bl = browser(gp, d)["URLBlocklist"]
-        assert "chatgpt.com" in bl and "chat.openai.com" in bl and "manus.im" in bl
-        assert "openai.com" not in bl
+        assert "manus.im" in bl
+        # v0.8.39: ChatGPT and OpenAI are left to pax-guard (DNS forwarder + /etc/hosts, blocked
+        # by default), so the user's named exception can lift them after the wait. A rule in this
+        # profile is fixed at set-up and would outlast it.
+        assert not any(pr.chatgpt_covers(h) for h in bl), bl
     wf = browser(gp, mpol.FIREFOX_DOMAIN)["WebsiteFilter"]["Block"]
-    assert "*://chatgpt.com/*" in wf and "*://*.oaiusercontent.com/*" in wf
+    assert "*://manus.im/*" in wf
+    assert not any("chatgpt" in u or "openai" in u or "oai" in u for u in wf), wf
 
 
 def test_chrome_url_blocklist_fits_with_max_custom_and_bypass():
@@ -81,7 +85,7 @@ def test_chrome_url_blocklist_fits_with_max_custom_and_bypass():
     for d in CHROMIUMS:
         bl = browser(gp, d)["URLBlocklist"]
         assert len(bl) <= mpol.CHROME_URL_BLOCKLIST_MAX == 1000
-        assert "site499.example" in bl and hosts[-1] in bl and "chatgpt.com" in bl
+        assert "site499.example" in bl and hosts[-1] in bl and "manus.im" in bl
 
 
 def test_chrome_url_blocklist_over_limit_is_refused():

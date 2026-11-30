@@ -89,6 +89,9 @@ final class MacProtectModel: ObservableObject {
     /// v0.8.34: pax-guard is protecting this Mac but the app's preferences are gone (e.g. Pax.app
     /// deleted by a cleaner app and reinstalled): set when the key is on the Pax server.
     @Published var stillProtectedNotice: String?
+    /// v0.8.39 (T0031): pax-guard is running but this Mac is provably not protected (an earlier
+    /// set-up stopped part-way). Shows "Set-up didn't finish" with Finish set-up.
+    @Published var setUpUnfinished = false
 
     /// v0.8.34: ask pax-guard before offering set-up. Local key held by pax-guard -> reconnect
     /// (deviceID "local", Home, turn-off wait). Server key -> a calm notice, never set-up.
@@ -99,9 +102,18 @@ final class MacProtectModel: ObservableObject {
         let st = try? await guardClient.status()
         var held = false
         if st?.escrow_mode == "local" { held = (try? await guardClient.device()) != nil }
+        // v0.8.39: only asked when pax-guard answered; all three must be positively proven.
+        var unprotected = false
+        if st != nil {
+            unprotected = await UnfinishedSetUp.check(user: userName, runner: ProcessRunner()).provablyUnprotected
+        }
         let decision = GuardReconnect.decide(savedDeviceID: deviceID, guardEscrowMode: st?.escrow_mode,
-                                             localEscrowHeld: held)
+                                             localEscrowHeld: held, provablyUnprotected: unprotected)
+        if decision != .unfinishedSetUp { setUpUnfinished = false }
         switch decision {
+        case .unfinishedSetUp:
+            stillProtectedNotice = nil
+            if !finishingSetUp { setUpUnfinished = true }
         case .none:
             stillProtectedNotice = nil
         case .reconnectLocal:
@@ -115,6 +127,18 @@ final class MacProtectModel: ObservableObject {
             stillProtectedNotice = GuardReconnect.serverMessage
         }
         return GuardReconnect.offersSetUp(decision)
+    }
+
+    /// v0.8.39: the user chose Finish set-up; the normal set-up runs (its installer replaces
+    /// the leftover guard), so the card stays hidden for this run of the app.
+    @Published var finishingSetUp = false
+
+    func finishSetUp() {
+        finishingSetUp = true
+        setUpUnfinished = false
+        failure = nil
+        phase = .intro
+        step = 0
     }
 
     var deviceID: String? {
@@ -419,6 +443,7 @@ final class MacProtectModel: ObservableObject {
                 applyPaxMax(s.pax_max)
                 applyFamilyLayer(s)
             }
+            await refreshChatGPT()
             // v0.8.7: on local escrow the ads setting lives in pax-guard.
             adblockSwitch = AdblockSwitch.mode(localEscrow: localKey, settings: guardStatus?.settings)
             if localKey { blockedApps = try? await guardClient.blockedApps() }
@@ -657,6 +682,73 @@ final class MacProtectModel: ObservableObject {
             _ = try await guardClient.cancelBlocklistRequest(id)
             if let s = try? await guardClient.settings() { applyFamilyLayer(s) }
             familyLayerNotice = "The extra family filter layer stays on."
+        }
+    }
+
+    // MARK: v0.8.39 "ChatGPT and OpenAI" (Settings › Advanced)
+
+    /// This Mac's own key: pax-guard holds it. Pax server: the account's category.
+    @Published var chatgptState: ChatGPTException.State = .blocked
+    @Published var chatgptNotice: String?
+    /// False until Pax has read the setting (older pax-guard / server: the row stays hidden).
+    @Published var chatgptKnown = false
+
+    func refreshChatGPT() async {
+        if localKey {
+            if let v = (try? await guardClient.settings())?.chatgpt_openai ?? guardStatus?.settings?.chatgpt_openai {
+                chatgptState = ChatGPTException.state(allowed: v.allowed, pending: v.pending)
+                chatgptKnown = true
+            }
+        } else if let cats = try? await escrow.categories(),
+                  let c = cats.categories.first(where: { $0.id == ChatGPTException.id }) {
+            chatgptState = ChatGPTException.state(category: c)
+            chatgptKnown = true
+        }
+    }
+
+    /// Trusted person first (fail closed), then the full turn-off wait.
+    func requestChatGPT() {
+        perform { [self] in
+            if localKey {
+                let r = try await guardClient.setChatGPT(allowed: true)
+                let v = r.settings.chatgpt_openai
+                chatgptState = ChatGPTException.state(allowed: v?.allowed, pending: r.request ?? v?.pending)
+            } else {
+                let v = try await escrow.setCategory(ChatGPTException.id, enabled: false)
+                chatgptState = ChatGPTException.state(
+                    category: v.categories.first { $0.id == ChatGPTException.id })
+                if case .blocked = chatgptState, let p = v.request { chatgptState = .waiting(p) }
+            }
+            chatgptKnown = true
+            chatgptNotice = ChatGPTException.requestedNotice
+        }
+    }
+
+    /// Instant: blocked again, and a waiting request is cancelled.
+    func blockChatGPT() {
+        perform { [self] in
+            if localKey {
+                let r = try await guardClient.setChatGPT(allowed: false)
+                let v = r.settings.chatgpt_openai
+                chatgptState = ChatGPTException.state(allowed: v?.allowed, pending: v?.pending)
+            } else {
+                let v = try await escrow.setCategory(ChatGPTException.id, enabled: true)
+                chatgptState = ChatGPTException.state(category: v.categories.first { $0.id == ChatGPTException.id })
+            }
+            chatgptNotice = ChatGPTException.blockedNotice
+        }
+    }
+
+    func cancelChatGPT() {
+        guard case .waiting(let p) = chatgptState else { return }
+        perform { [self] in
+            if localKey {
+                _ = try await guardClient.cancelBlocklistRequest(p.request_id)
+            } else {
+                _ = try await escrow.cancelBlocklistRequest(p.request_id)
+            }
+            await refreshChatGPT()
+            chatgptNotice = ChatGPTException.keptNotice
         }
     }
 

@@ -61,6 +61,30 @@ from typing import Callable, Iterable, Optional
 RESTRICTED_CODE = "PAX-DNS-010"
 RESTRICTED_MESSAGE = "This site is in a category Pax always blocks, so it can't be allowed."
 CLEANBROWSING_FAMILY_DOH = "https://doh.cleanbrowsing.org/doh/family-filter/"
+
+# v0.8.39 (Ruben, 30 Nov 2026): the ONE named exception a user may ask for among the
+# sites Pax always blocks. ChatGPT and OpenAI stay blocked by default (its agent mode is
+# a browser inside a browser that Pax can't filter); a user may allow them on their Mac,
+# only after their full turn-off wait with their trusted person told first, and blocking
+# them again is instant. Exactly these registrable domains and their subdomains; never
+# any other remote AI browser or always-blocked site. Every part of Pax asks
+# chatgpt_covers(); nothing else may widen it.
+CHATGPT_EXCEPTION_ID = "chatgpt_openai"
+CHATGPT_EXCEPTION_TITLE = "ChatGPT and OpenAI"
+CHATGPT_EXCEPTION_DOMAINS = ("chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com")
+# The ChatGPT desktop app (Mac App Store and openai.com download share this bundle ID).
+# ChatGPT Atlas (a browser) is NOT covered: it stays quarantined like any other browser.
+CHATGPT_EXCEPTION_APP_BUNDLE_IDS = ("com.openai.chat",)
+
+
+def chatgpt_covers(name: str) -> bool:
+    """True when `name` is one of CHATGPT_EXCEPTION_DOMAINS or a subdomain of one."""
+    n = (name or "").strip().strip(".").lower()
+    if not n:
+        return False
+    return any(n == d or n.endswith("." + d) for d in CHATGPT_EXCEPTION_DOMAINS)
+
+
 # Block-page addresses some filtering resolvers answer with (none seen from
 # CleanBrowsing Family, which answers NXDOMAIN).
 BLOCK_PAGE_IPS = frozenset({"0.0.0.0", "::", "146.112.61.104", "146.112.61.105", "146.112.61.106",

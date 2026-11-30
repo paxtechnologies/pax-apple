@@ -47,6 +47,9 @@ public enum MacLockdownError: Error, LocalizedError, Equatable {
     case otherAdminFailed(String, String)
     case stillAdmin
     case rolledBack(MacLockdownStep, String)
+    /// v0.8.39 (PAX-MAC-034): a later step failed and rollback ran, but Pax's background
+    /// protection was still on this Mac afterwards. (step, why it stopped, what is left).
+    case rollbackIncomplete(MacLockdownStep, String, String)
 
     public var errorDescription: String? {
         switch self {
@@ -71,6 +74,9 @@ public enum MacLockdownError: Error, LocalizedError, Equatable {
         case .rolledBack(let step, let why):
             return "Pax stopped at \(step.rawValue) and undid everything: \(why). "
                 + "Your account is still an administrator."
+        case .rollbackIncomplete(let step, let why, let left):
+            return "PAX-MAC-034: Pax stopped at \(step.rawValue) (\(why)) and undid what it could, but its "
+                + "background protection is still on this Mac (\(left)). Your account is still an administrator."
         }
     }
 }
@@ -328,10 +334,70 @@ public enum MacLockdownCommands {
     public static func uninstallGuard(script: String, user: String) -> (String, [String]) {
         ("/bin/bash", [script, "--user", user])
     }
+
+    /// v0.8.39 set-up rollback of the background guard, in one root shell: run the installed
+    /// uninstaller (or, when the install stopped before copying it, the one inside Pax.app),
+    /// then report what is still there, one `item: state` line each, for
+    /// `MacLockdownParse.guardRemoval`. Only used while the user is still an administrator.
+    public static let guardLabel = "org.paxpeace.pax-guard"
+    public static let guardRollbackScript = [
+        #"src="$1"; un="$2"; shift 2"#,
+        #"if [ ! -f "$un" ]; then un="$src/pax-uninstall-emergency.sh"; fi"#,
+        #"if [ ! -f "$un" ]; then un="$src/scripts/pax-uninstall-emergency.sh"; fi"#,
+        #"if [ -f "$un" ]; then /bin/bash "$un" "$@" 2>&1 | /usr/bin/tail -n 5; echo "uninstaller: exit ${PIPESTATUS[0]}"; else echo "uninstaller: missing"; fi"#,
+        #"out=$(/bin/launchctl print system/org.paxpeace.pax-guard 2>&1); rc=$?"#,
+        #"if [ $rc -eq 0 ]; then echo "label: loaded"; elif echo "$out" | /usr/bin/grep -qi "could not find service"; then echo "label: gone"; else echo "label: unknown"; fi"#,
+        #"if [ -e /Library/LaunchDaemons/org.paxpeace.pax-guard.plist ]; then echo "plist: present"; else echo "plist: gone"; fi"#,
+        #"if [ -e /Library/PaxGuard ]; then echo "dir: present"; else echo "dir: gone"; fi"#,
+        #"/usr/bin/grep -q '^# BEGIN PAX' /etc/hosts; rc=$?"#,
+        #"if [ $rc -eq 1 ]; then echo "hosts: gone"; elif [ $rc -eq 0 ]; then echo "hosts: present"; else echo "hosts: unknown"; fi"#,
+    ].joined(separator: "; ")
+
+    public static func rollbackGuard(guardSource: String, user: String) -> (String, [String]) {
+        ("/bin/bash", ["-c", guardRollbackScript, "pax-rollback", guardSource, installedUninstaller, "--user", user])
+    }
+}
+
+/// v0.8.39: what `MacLockdownCommands.rollbackGuard` found after the uninstaller ran.
+public struct GuardRemovalCheck: Sendable, Equatable {
+    /// Each item ("label", "plist", "dir", "hosts") and its state ("gone", "loaded",
+    /// "present", "unknown"); a missing line counts as unknown.
+    public let items: [String: String]
+    public let uninstaller: String
+
+    public static let required = ["label", "plist", "dir", "hosts"]
+
+    /// Positive proof only: every item said "gone".
+    public var removed: Bool { Self.required.allSatisfy { items[$0] == "gone" } }
+
+    /// The items not proven gone, in plain words for "Copy details".
+    public var leftovers: [String] {
+        let words = ["label": "background service", "plist": "launch file", "dir": "/Library/PaxGuard",
+                     "hosts": "hosts block"]
+        return Self.required.filter { items[$0] != "gone" }.map { "\(words[$0]!) \(items[$0] ?? "unknown")" }
+    }
 }
 
 /// Parsers (pure, unit-tested).
 public enum MacLockdownParse {
+    /// v0.8.39: the `item: state` lines of the rollback shell.
+    public static func guardRemoval(_ output: String) -> GuardRemovalCheck {
+        var items: [String: String] = [:]
+        var uninstaller = "not run"
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = String(line[..<colon]).trimmingCharacters(in: .whitespaces)
+            let value = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+            if key == "uninstaller" { uninstaller = value; continue }
+            if GuardRemovalCheck.required.contains(key),
+               ["gone", "loaded", "present", "unknown"].contains(value) {
+                items[key] = items[key] == nil ? value : (items[key] == "gone" && value == "gone" ? "gone" : "unknown")
+            }
+        }
+        return GuardRemovalCheck(items: items, uninstaller: uninstaller)
+    }
+
     /// `dscl . -read /Groups/admin GroupMembership` →
     /// "GroupMembership: root alex paxadmin". Accounts below are service accounts.
     static let systemAccounts: Set<String> = ["root", "_mbsetupuser", "daemon", "nobody"]
@@ -436,6 +502,9 @@ public actor MacLockdown {
 
     /// Steps already done, newest first, so rollback can undo them in order.
     private var completed: [MacLockdownStep] = []
+    /// v0.8.39: the guard installer finished (the step is marked done before it starts,
+    /// so rollback removes the guard whenever the installer ran at all).
+    private var guardInstallFinished = false
     /// v0.8.10: the other administrators this set-up is making standard.
     private var pendingOthers: [String] = []
     private var demotedOthers: [String] = []
@@ -664,6 +733,7 @@ public actor MacLockdown {
                                progress: @escaping @Sendable (MacLockdownProgress) -> Void)
     async throws -> MacLockdownOutcome {
         completed = []
+        guardInstallFinished = false
         pendingOthers = standardAccounts
         demotedOthers = []
         root = makeRoot(userName, password)
@@ -857,11 +927,15 @@ public actor MacLockdown {
                 // through the uninstaller) makes exactly these administrators again.
                 try Self.recordStandardAccounts(others, inConfig: paths.configFile.path)
             }
+            // v0.8.39: marked before the installer runs. It copies files, runs a first cycle and
+            // starts the daemon before its last checks, so a failure (or a runner error) after
+            // that must still remove it (T0031).
+            completed.append(.installGuard)
             let guardResult = try await asRoot(guardCmd)
             guard guardResult.exitCode == 0 else {
                 throw MacLockdownError.guardInstallFailed(guardResult.combinedTail)
             }
-            completed.append(.installGuard)
+            guardInstallFinished = true
             report(.installGuard, "Guard running", finished: true)
 
             // 6. v0.8.10: the other administrators the user agreed to, as root with
@@ -915,11 +989,17 @@ public actor MacLockdown {
             if case MacLockdownError.otherAdminFailed = error { failedAt = .demoteOthers }
             // v0.8.29: reusing a leftover paxadmin marks .createAdmin before it can fail.
             if case MacLockdownError.createAdminFailed = error { failedAt = .createAdmin }
-            await rollback(paths: paths, profileIdentifier: profileIdentifier, paxAdminPassword: adminPassword)
-            if let known = error as? MacLockdownError {
-                throw MacLockdownError.rolledBack(failedAt, known.errorDescription ?? "\(known)")
+            // v0.8.39: the guard step is marked before its installer runs.
+            if completed.last == .installGuard && !guardInstallFinished { failedAt = .installGuard }
+            let why = (error as? MacLockdownError).map { $0.errorDescription ?? "\($0)" } ?? error.localizedDescription
+            let check = await rollback(paths: paths, profileIdentifier: profileIdentifier,
+                                       paxAdminPassword: adminPassword)
+            if let check, !check.removed {
+                // Never silent: the guard is still on this Mac although set-up was undone.
+                throw MacLockdownError.rollbackIncomplete(
+                    failedAt, why, check.leftovers.joined(separator: ", ") + "; uninstaller \(check.uninstaller)")
             }
-            throw MacLockdownError.rolledBack(failedAt, error.localizedDescription)
+            throw MacLockdownError.rolledBack(failedAt, why)
         }
     }
 
@@ -934,9 +1014,13 @@ public actor MacLockdown {
 
     /// Undo, newest step first. Best effort: every step is safe to repeat, and
     /// re-promoting the user comes first so they can never be locked out.
+    /// v0.8.39: returns what the guard check found when the guard step had started (nil
+    /// otherwise); `removed` false means the guard is still on this Mac.
+    @discardableResult
     public func rollback(paths: MacLockdownPaths, profileIdentifier: String,
-                         paxAdminPassword: String? = nil) async {
-        guard let root else { completed = []; return }
+                         paxAdminPassword: String? = nil) async -> GuardRemovalCheck? {
+        guard let root else { completed = []; guardInstallFinished = false; return nil }
+        var guardCheck: GuardRemovalCheck?
         for step in completed.reversed() {
             switch step {
             case .demoteUser:
@@ -952,11 +1036,18 @@ public actor MacLockdown {
                 // would make them standard again, so this repeats after it's removed.
                 await restoreOthers(paxAdminPassword: paxAdminPassword)
             case .installGuard:
-                // The installer puts the uninstaller in place before it changes anything.
-                let un = MacLockdownCommands.uninstallGuard(script: MacLockdownCommands.installedUninstaller,
-                                                            user: userName)
-                _ = try? await root.runAsRoot(un.0, un.1, stdin: nil)
-                if completed.contains(.demoteOthers) { await restoreOthers(paxAdminPassword: paxAdminPassword) }
+                // v0.8.39: whenever the installer started, run the uninstaller (the installed one,
+                // else the one inside Pax.app) and check the result: daemon, launch file,
+                // /Library/PaxGuard and the hosts block must all be gone. A check that can't run
+                // counts as "still there".
+                let cmd = MacLockdownCommands.rollbackGuard(guardSource: paths.guardSource.path, user: userName)
+                let res = try? await root.runAsRoot(cmd.0, cmd.1, stdin: nil)
+                guardCheck = MacLockdownParse.guardRemoval(res?.stdoutString ?? "")
+                // pax-guard may have made the agreed accounts standard while it ran (it keeps
+                // them standard): they were administrators before set-up, so put them back.
+                if completed.contains(.demoteOthers) || !pendingOthers.isEmpty {
+                    await restoreOthers(paxAdminPassword: paxAdminPassword)
+                }
             case .installProfile:
                 let rm = MacLockdownCommands.removeProfile(identifier: profileIdentifier)
                 _ = try? await root.runAsRoot(rm.0, rm.1, stdin: nil)
@@ -985,6 +1076,8 @@ public actor MacLockdown {
         completed = []
         pendingOthers = []
         demotedOthers = []
+        guardInstallFinished = false
+        return guardCheck
     }
 
     /// v0.8.10 rollback: the other administrators back in the admin group. paxadmin
