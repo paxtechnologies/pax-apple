@@ -1,0 +1,6 @@
+status: success
+workflow: Build DMG #559
+run: https://github.com/paxtechnologies/pax-apple/actions/runs/46605498071
+commit: d3495c2cc672488a31af5d28e6c712d6e0828278
+ref: refs/tags/v0.8.40
+finished: 2026-12-01T08:29:56Z
