@@ -1,0 +1,97 @@
+{
+ "key_id": "ad7b58ce",
+ "payload": {
+  "built_from": "2026.1128.1116",
+  "code": "d3495c2cc672488a31af5d28e6c712d6e0828278",
+  "gates": {
+   "bench": {
+    "adult": {
+     "gains": 0,
+     "last": 348,
+     "losses": 4,
+     "n": 400,
+     "new": 344,
+     "ref": 307
+    },
+    "benign": {
+     "gains": 0,
+     "last": 6,
+     "losses": 1,
+     "n": 249,
+     "new": 5,
+     "ref": 5
+    },
+    "proxy": {
+     "gains": 0,
+     "last": 60,
+     "losses": 0,
+     "n": 69,
+     "new": 60,
+     "ref": 63
+    },
+    "proxy_fresh": {
+     "gains": 0,
+     "last": 51,
+     "losses": 0,
+     "n": 67,
+     "new": 51,
+     "ref": 58
+    }
+   },
+   "known_good_blocked": 0,
+   "top10k_held_back": 1,
+   "top10k_new": 0,
+   "uk57_blocked": 0
+  },
+  "generated_at": "2026-12-01T20:38:20+00:00",
+  "inputs": {
+   "hagezi_doh_vpn": "7d18a6cd492736dfee866349a69dd8a1b144c7dc858bdca3d8fdc3f2588fe00d",
+   "list_a": "21f9676f838a441229e089a8c6d163156c684062c507ed0756652bdc0fefc0e5",
+   "list_b": "0cbf1fe84c9b094ce99810c931d0ca1e540bf1b4e3e1cf7ef78d683db9a47444",
+   "list_c": "78adb70caa8827cb06d823cb6f6ba2cb1c6aa9dceeeea3a1736eeecf2f32aadc",
+   "tranco": "2d910cd15f8812233fe9f9303770b92e559588c6fdf21971982e9da24f288b8f"
+  },
+  "lists": {
+   "pax-block": {
+    "bytes": 8021722,
+    "entries": 1345206,
+    "file": "pax-block.txt.gz",
+    "format": "domains",
+    "kind": "block",
+    "max_drop": 0.1,
+    "min_entries": 1000000,
+    "object": "pax-block-36f263acda2a2d1b.txt.gz",
+    "restricted": true,
+    "sha256": "36f263acda2a2d1bde04416ab0de6804d81fe1235fe5814742e39f71fd128948"
+   },
+   "pax-bypass": {
+    "bytes": 127196,
+    "entries": 19621,
+    "file": "pax-bypass.txt.gz",
+    "format": "domains",
+    "kind": "block",
+    "max_drop": 0.3,
+    "min_entries": 5000,
+    "object": "pax-bypass-580f79ff8f1075a8.txt.gz",
+    "restricted": false,
+    "sha256": "580f79ff8f1075a8f84245f6c11c7cd2d493fb7746bebc24cad6fb4f2b3fc2e7"
+   },
+   "pax-nrd": {
+    "bytes": 7444,
+    "entries": 1221,
+    "file": "pax-nrd.txt.gz",
+    "format": "domains",
+    "kind": "block",
+    "max_drop": 0.6,
+    "min_entries": 100,
+    "object": "pax-nrd-399f9de2d0189515.txt.gz",
+    "optional": true,
+    "restricted": true,
+    "sha256": "399f9de2d01895152706d6a05d82a99088d36ec9eb79c70b341abe82ec6cd2aa"
+   }
+  },
+  "schema": "pax.filterpack.v1",
+  "version": "2026.1201.2018"
+ },
+ "signature": "K+Ad3uAw3aI2Y80nRLgejsDrBWNQU+3+Mo2sd+Hb+X/grgu0EMnrmdFoKwiAluPltZQvC1JrYFYsW7+6/QMeDg=="
+}
