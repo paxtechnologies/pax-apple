@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import json
 import os
-import plistlib
 import re
 import shutil
 import stat
@@ -574,12 +573,19 @@ def is_pax_itself(app_path: str, sig: dict | None = None) -> bool:
 
 
 def read_plist(app: str) -> dict:
-    try:
-        with open(os.path.join(app, "Contents", "Info.plist"), "rb") as fh:
-            d = plistlib.load(fh)
-        return d if isinstance(d, dict) else {}
-    except (OSError, plistlib.InvalidFileException, ValueError):
-        return {}
+    """The bundle's Info.plist, {} when missing or unreadable. v0.8.40 (T0031): any parse error
+    counts as unreadable (plistlib raises xml.parsers.expat.ExpatError for malformed XML, which is
+    not a ValueError); {} means "unknown", never Pax, Apple, same-team or safe."""
+    import guard_config as gc
+    return gc.read_plist_file(os.path.join(app, "Contents", "Info.plist")) or {}
+
+
+def plist_damaged(app: str) -> bool:
+    """v0.8.40: Info.plist is there but can't be parsed as a dictionary (a missing one is not
+    'damaged'). Checks that used to stop on the parse error refuse explicitly instead."""
+    import guard_config as gc
+    path = os.path.join(app, "Contents", "Info.plist")
+    return os.path.lexists(path) and gc.read_plist_file(path) is None
 
 
 def url_schemes(plist: dict) -> set[str]:
@@ -1250,6 +1256,8 @@ class AppInstaller:
                 if stat.S_ISDIR(st.st_mode):
                     low = e.name.lower()
                     if low.endswith(".appex"):
+                        if plist_damaged(e.path):     # v0.8.40: can't tell what it extends: refuse
+                            raise InstallError(PKG_CONTENTS, "Pax couldn't read an extension in this package")
                         ext = read_plist(e.path).get("NSExtension")
                         point = str((ext if isinstance(ext, dict) else {}).get("NSExtensionPointIdentifier") or "")
                         if point.startswith("com.apple.networkextension"):
@@ -1269,6 +1277,8 @@ class AppInstaller:
         """An app inside a trusted package: refused like a new app would be (deny list, the
         user's Blocked apps, bypass lists); a top-level one must also be from the package's
         own team, not want network/system extensions, and not replace another team's app."""
+        if plist_damaged(path):       # v0.8.40: unknown app = refused, never waved through
+            raise InstallError(PKG_CONTENTS, f"Pax couldn't read {os.path.basename(path)[:-4]} in this package")
         pl = read_plist(path)
         bid = str(pl.get("CFBundleIdentifier") or "")
         lbid = bid.lower()

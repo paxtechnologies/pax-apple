@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import plistlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -773,6 +774,33 @@ def all_bypass_apps(include_browsers: bool = True, include_vms: bool = True) -> 
             + list(REMOTE_AI_APPS) + (list(VM_APPS) if include_vms else []))
 
 
+# v0.8.40 (T0031): Info.plist files Pax doesn't own. plistlib raises xml.parsers.expat.ExpatError
+# (not ValueError / InvalidFileException) for malformed XML, and other errors for odd binary plists,
+# so one damaged third-party app used to crash every enforcement cycle. Callers treat None as
+# "unknown", never as safe, trusted, same-team or Pax.
+MAX_FOREIGN_PLIST_BYTES = 16 * 1024 * 1024
+
+
+def read_plist_file(path) -> dict | None:
+    """The plist at `path` as a dict, or None when it is missing, too big, can't be
+    parsed (any error at all) or isn't a dictionary."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read(MAX_FOREIGN_PLIST_BYTES + 1)
+        if len(data) > MAX_FOREIGN_PLIST_BYTES:
+            return None
+        out = plistlib.loads(data)
+    except Exception:  # noqa: BLE001 - ExpatError, RecursionError, OverflowError... all mean unreadable
+        return None
+    return out if isinstance(out, dict) else None
+
+
+def plist_bundle_id(plist: dict | None) -> str | None:
+    """CFBundleIdentifier when it is a non-empty string, else None (unknown)."""
+    bid = (plist or {}).get("CFBundleIdentifier")
+    return bid.strip() if isinstance(bid, str) and bid.strip() else None
+
+
 def chatgpt_app_excepted(hit: BypassApp | None, bundle_id: str | None) -> bool:
     """v0.8.39: with the user's "ChatGPT and OpenAI" exception in effect, only the
     ChatGPT desktop app itself (its own bundle ID, not a look-alike name) stops being
@@ -780,7 +808,9 @@ def chatgpt_app_excepted(hit: BypassApp | None, bundle_id: str | None) -> bool:
     import pax_restricted as pr
     if hit is None or hit.name != "ChatGPT":
         return False
-    return (bundle_id or "").strip().lower() in pr.CHATGPT_EXCEPTION_APP_BUNDLE_IDS
+    if not isinstance(bundle_id, str) or not bundle_id.strip():
+        return False        # v0.8.40: an unreadable Info.plist never earns the exception
+    return bundle_id.strip().lower() in pr.CHATGPT_EXCEPTION_APP_BUNDLE_IDS
 
 
 def is_bypass_app(app_folder_name: str, bundle_id: str | None,

@@ -265,7 +265,9 @@ CODES: list[PaxCode] = [
             "plist, a label left in the disabled list, or bootout not finished)."),
     PaxCode("PAX-GUARD-004", "Pax's background protection couldn't run its first check.",
             "Try again. If it repeats, copy the details and send them to us.",
-            "pax-guard-install.sh: `pax_guard.py once` (first enforcement cycle) failed."),
+            "pax-guard-install.sh: `pax_guard.py once` (first enforcement cycle) failed. v0.8.40: only when a "
+            "core step (lists, forwarder, hosts, pf, dns_settings) raised, the stderr line names it; an error "
+            "in apps, user_apps, vpn or profile is logged as PAX-GUARD-019 and set-up carries on."),
     PaxCode("PAX-GUARD-005", "Pax's background protection started, then stopped.",
             "Restart the Mac and try again.",
             "pax-guard-install.sh: launchctl print system/org.paxpeace.pax-guard failed after bootstrap."),
@@ -328,6 +330,14 @@ CODES: list[PaxCode] = [
             "bundle ID, codesign, Team ID Z94GSK7JA8 and Gatekeeper 'Notarized Developer ID' checked) and "
             "swapped in atomically; a newer release goes through the normal update. Logged as changed:pax_app; "
             "failures back off from 5 minutes to an hour."),
+    PaxCode("PAX-GUARD-019", "One of Pax's background checks hit a problem and will try again.",
+            "Nothing to do if it doesn't repeat. If it does, copy the details and send them to us.",
+            "v0.8.40 pax-guard (T0031): one enforcement step (lists, forwarder, hosts, pf, dns_settings, apps, "
+            "user_apps, vpn, profile) raised; logged as '<step> check error: <type>: <message>', the other "
+            "steps still ran (cycle() result 'errors') and the next cycle tries again. Before 0.8.40 one "
+            "damaged third-party Info.plist (malformed XML: plistlib raises xml.parsers.expat.ExpatError) "
+            "stopped every cycle after the DNS settings; such an app is now read as 'bundle ID unknown', "
+            "checked by its name, and never gets the ChatGPT exception."),
     # ---------------------------------------------------------------- DNS
     PaxCode("PAX-DNS-001", "That filter address doesn't look right.",
             "Leave the filter setting on its default, or check the address under Advanced.",

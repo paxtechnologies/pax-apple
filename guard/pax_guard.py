@@ -93,7 +93,7 @@ import pax_restricted as pr  # noqa: E402
 
 grt.ssl_env()   # v0.8.6: the bundled CPython trusts macOS's /etc/ssl/cert.pem, like /usr/bin/python3
 
-VERSION = "0.8.39"
+VERSION = "0.8.40"
 
 
 # v0.8.23: a short backup-filter episode (pax-guard restarting after an update starts on
@@ -336,20 +336,13 @@ class System:
         return out
 
     def bundle_id(self, app_path: str) -> str | None:
-        try:
-            with open(os.path.join(app_path, "Contents", "Info.plist"), "rb") as fh:
-                return plistlib.load(fh).get("CFBundleIdentifier")
-        except (OSError, plistlib.InvalidFileException, ValueError):
-            return None
+        """None when Info.plist is missing or can't be read in any way (v0.8.40: including
+        malformed XML, which plistlib reports as ExpatError); the app is then checked by name."""
+        return gc.plist_bundle_id(gc.read_plist_file(os.path.join(app_path, "Contents", "Info.plist")))
 
     def app_plist(self, app_path: str) -> dict:
-        """v0.8.7: the app's Info.plist (name, executable), {} if unreadable."""
-        try:
-            with open(os.path.join(app_path, "Contents", "Info.plist"), "rb") as fh:
-                data = plistlib.load(fh)
-            return data if isinstance(data, dict) else {}
-        except (OSError, plistlib.InvalidFileException, ValueError):
-            return {}
+        """v0.8.7: the app's Info.plist (name, executable), {} if unreadable (v0.8.40: any error)."""
+        return gc.read_plist_file(os.path.join(app_path, "Contents", "Info.plist")) or {}
 
     def processes(self) -> list[tuple[int, str]]:
         code, out = self.run(["/bin/ps", "-axo", "pid=,comm="])
@@ -1144,7 +1137,7 @@ class Guard:
         bad: dict[str, gc.BypassApp] = {}
         chatgpt = self.chatgpt_allowed          # v0.8.39: the ChatGPT app (only) may stay
         for path in apps:
-            bid = self.sys.bundle_id(path)
+            bid = self._safe_bundle_id(path)
             hit = gc.is_bypass_app(os.path.basename(path), bid)
             if hit and not (chatgpt and gc.chatgpt_app_excepted(hit, bid)):
                 bad[path] = hit
@@ -1155,7 +1148,7 @@ class Guard:
                     self.sys.kill(pid)
                     acted.append(f"killed virtual machine {comm.rsplit('/', 1)[-1]} ({pid})")
                 continue
-            bbid = self.sys.bundle_id(bundle)
+            bbid = self._safe_bundle_id(bundle)
             hit = bad.get(bundle) or gc.is_bypass_app(os.path.basename(bundle), bbid)
             if hit and bundle not in bad and chatgpt and gc.chatgpt_app_excepted(hit, bbid):
                 continue
@@ -1176,6 +1169,16 @@ class Guard:
         for a in acted:
             log(a)
         return acted
+
+    def _safe_bundle_id(self, path: str) -> str | None:
+        """v0.8.40 (T0031): one app with a damaged Info.plist must never stop the sweep. Unknown
+        (None) means the app is still checked by its name, and never gets the ChatGPT exception."""
+        try:
+            bid = self.sys.bundle_id(path)
+        except Exception as exc:  # noqa: BLE001
+            log(f"PAX-GUARD-019 apps check error: couldn't read {path} ({type(exc).__name__}); checked by name")
+            return None
+        return bid if isinstance(bid, str) and bid.strip() else None
 
     def _record_quarantine(self, src: str, dest: str) -> None:
         q = self._load_json("quarantine.json", [])
@@ -1222,11 +1225,8 @@ class Guard:
         allows fewer extensions, so nothing is weaker. None when there is nothing to
         compare (no Pax Chrome rules found, or they can't be read)."""
         for path in self.chrome_policy_paths():
-            try:
-                pol = plistlib.loads(Path(path).read_bytes())
-            except (OSError, plistlib.InvalidFileException, ValueError):
-                continue
-            if not isinstance(pol, dict):
+            pol = gc.read_plist_file(path)      # v0.8.40: any parse error = can't compare (report only)
+            if pol is None:
                 continue
             allow = pol.get("ExtensionInstallAllowlist")
             if pol.get("ExtensionInstallBlocklist") != ["*"] or not isinstance(allow, list):
@@ -1302,17 +1302,34 @@ class Guard:
             self.released = True
             return {"released": True}
         self.released = False
-        self.refresh_lists()
-        self.update_forwarder_policy()
+        # v0.8.40 (T0031): every step runs on its own. One step's error is logged as PAX-GUARD-019
+        # and the rest still run (before, a damaged third-party Info.plist stopped every cycle after
+        # the DNS settings, so apps, user apps, VPNs and the profile were never checked again).
+        # result["errors"] names the steps that failed; `pax_guard.py once` (set-up's first check)
+        # fails only when a CORE step did (CORE_CYCLE_STEPS).
+        errors: dict[str, str] = {}
+
+        def step(name: str, fn, default=None):
+            try:
+                return fn()
+            except Exception as exc:  # noqa: BLE001 - never let one step skip the others
+                log(f"PAX-GUARD-019 {name} check error: {type(exc).__name__}: {str(exc)[:200]}")
+                errors[name] = type(exc).__name__
+                return default
+
+        step("lists", self.refresh_lists)
+        step("forwarder", self.update_forwarder_policy)
         result = {
-            "hosts_changed": self.enforce_hosts(),
-            "pf_changed": self.enforce_pf(),
-            "dns_settings": self.enforce_dns_settings(),
-            "apps": self.enforce_apps(),
-            "user_apps": self.enforce_user_apps(),
-            "vpn_stopped": self.enforce_vpn(),
-            "profile_installed": self.check_profile(),
+            "hosts_changed": step("hosts", self.enforce_hosts, "error"),
+            "pf_changed": step("pf", self.enforce_pf, "error"),
+            "dns_settings": step("dns_settings", self.enforce_dns_settings, "error"),
+            "apps": step("apps", self.enforce_apps, "error"),
+            "user_apps": step("user_apps", self.enforce_user_apps, "error"),
+            "vpn_stopped": step("vpn", self.enforce_vpn, "error"),
+            "profile_installed": step("profile", self.check_profile, "error"),
         }
+        if errors:
+            result["errors"] = errors
         try:
             result["login_agent"] = self.ensure_login_agent()      # v0.8.34 open at login
         except Exception as exc:  # noqa: BLE001 - never stop the loop
@@ -2294,7 +2311,12 @@ class Guard:
             bundle = gc.app_bundle_of(comm)
             if not bundle:
                 continue
-            if self._matching_entry(self.app_identity(bundle), entries):
+            try:
+                match = self._matching_entry(self.app_identity(bundle), entries)
+            except Exception as exc:  # noqa: BLE001 - v0.8.40: one odd app never stops the sweep
+                log(f"PAX-GUARD-019 user_apps check error: {bundle} ({type(exc).__name__})")
+                continue
+            if match:
                 self.sys.kill(pid)
                 hits.append((pid, bundle))
         return hits
@@ -2315,7 +2337,11 @@ class Guard:
             for path in sorted(paths):
                 if not entries or not self.sys.exists(path) or path.startswith(("/System/", "/Volumes/")):
                     continue
-                entry = self._matching_entry(self.app_identity(path), entries)
+                try:
+                    entry = self._matching_entry(self.app_identity(path), entries)
+                except Exception as exc:  # noqa: BLE001 - v0.8.40: one odd app never stops the sweep
+                    log(f"PAX-GUARD-019 user_apps check error: {path} ({type(exc).__name__})")
+                    continue
                 if not entry:
                     continue
                 dest = str(self.quarantine_dir / f"{self.sys.now()}-{os.path.basename(path)}")
@@ -2830,9 +2856,7 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "run":
         guard.run_forever()
     elif cmd == "once":
-        guard.sync_remote()
-        guard.refresh_lists(force=True)
-        print(json.dumps(guard.cycle()))
+        return run_once(guard)
     elif cmd == "uninstall":
         print(json.dumps(guard.uninstall()))
     else:
@@ -2846,6 +2870,31 @@ def main(argv: list[str] | None = None) -> int:
             "dns_active": guard._load_json("dns-status.json", {}).get("active"),
             "update": guard._load_json("update.json", {}).get("state"),
         }))
+    return 0
+
+
+# v0.8.40 (T0031): the steps set-up's first check can't do without. hosts + pf + the DNS settings
+# (and the lists/forwarder they are built from) are the protection itself; if one fails, set-up
+# fails (PAX-GUARD-004) and is undone as before. apps, user_apps, vpn and profile are sweeps the
+# daemon repeats every cycle: an error there (for example from one damaged third-party app) is
+# logged (PAX-GUARD-019) and set-up carries on, since the daemon checks again within a minute.
+CORE_CYCLE_STEPS = ("lists", "forwarder", "hosts", "pf", "dns_settings")
+
+
+def run_once(guard: "Guard") -> int:
+    guard.sync_remote()
+    try:
+        guard.refresh_lists(force=True)
+    except Exception as exc:  # noqa: BLE001 - a core step: set-up fails, as before 0.8.40
+        log(f"PAX-GUARD-019 lists check error: {type(exc).__name__}: {str(exc)[:200]}")
+        print("PAX-GUARD-004: first enforcement cycle failed (lists)", file=sys.stderr)
+        return 1
+    result = guard.cycle()
+    print(json.dumps(result))
+    core = [s for s in (result.get("errors") or {}) if s in CORE_CYCLE_STEPS]
+    if core:
+        print(f"PAX-GUARD-004: first enforcement cycle failed ({', '.join(core)})", file=sys.stderr)
+        return 1
     return 0
 
 
