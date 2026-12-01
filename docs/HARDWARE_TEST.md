@@ -470,6 +470,31 @@ a Mac with its own key and one with the key on the Pax server.
 58. **iPhone/iPad unchanged**: on a phone on the same account, ChatGPT and openai.com stay blocked with the
     exception on (web filter, app block and Pax DNS).
 
+### v0.8.40: an app with a damaged Info.plist doesn't break set-up or the checks (T0031)
+
+On a test Mac, as the everyday user, make a fake app whose Info.plist is broken the same way as the report
+("not well-formed (invalid token): line 19, column 0"), from Terminal:
+
+```sh
+mk() { mkdir -p "$1/Contents"; { echo '<?xml version="1.0" encoding="UTF-8"?>'; echo '<plist version="1.0">'
+  for i in $(seq 3 18); do echo "<!-- line $i -->"; done; printf '\001<dict></dict>\n</plist>\n'; } > "$1/Contents/Info.plist"; }
+mk ~/Downloads/Broken.app; plutil -lint ~/Downloads/Broken.app/Contents/Info.plist   # must say it's invalid
+```
+
+59. **Set-up succeeds**: with `~/Downloads/Broken.app` in place, set Pax up on this Mac from the 0.8.40 DMG.
+    Expected: set-up finishes (no PAX-GUARD-004), Home *Protected*. `grep -c "PAX-GUARD-019"
+    /var/log/pax-guard.log` is 0: the app is just read as "bundle ID unknown", no step fails. Broken.app is
+    left alone (it isn't a bypass app).
+60. **Still checked by name**: `mk ~/Downloads/"Tor Browser.app"`. Within a minute it's moved to Pax's
+    quarantine (gone from Downloads), exactly like a real Tor Browser.
+61. **No ChatGPT exception for an unreadable app**: with *ChatGPT and OpenAI* allowed (52-54), `mk
+    ~/Desktop/ChatGPT.app`. Expected: it's quarantined within a minute; the real ChatGPT app
+    (`com.openai.chat`, readable Info.plist) in Applications stays.
+62. **The daemon keeps every check running**: leave Broken.app in Downloads, connect any VPN from System
+    Settings: it's disconnected within a minute. Remove the Pax profile in System Settings: the "profile is
+    missing" alert still appears. (On 0.8.37-0.8.39 both were skipped forever.)
+63. **Clean up**: `rm -rf ~/Downloads/Broken.app ~/Desktop/ChatGPT.app`. Nothing else changes.
+
 
 ## iPhone / iPad
 

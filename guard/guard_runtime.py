@@ -410,9 +410,10 @@ class Runtime:
         import plistlib
         try:
             with open(plist_path, "rb") as fh:
-                return plistlib.load(fh).get("ProgramArguments") == plist_dict(self.base)["ProgramArguments"]
-        except (OSError, ValueError, plistlib.InvalidFileException):
+                data = plistlib.load(fh)
+        except Exception:  # noqa: BLE001 - v0.8.40: any parse error (ExpatError too) = rewrite it
             return False
+        return isinstance(data, dict) and data.get("ProgramArguments") == plist_dict(self.base)["ProgramArguments"]
 
     def write_plist(self, plist_path: Path = PLIST_PATH) -> None:
         """The launcher plist, atomically. launchd reads it at the next boot (or

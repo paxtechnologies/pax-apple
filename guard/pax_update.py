@@ -361,8 +361,10 @@ class Updater:
         try:
             with open(new_app / "Contents" / "Info.plist", "rb") as fh:
                 info = plistlib.load(fh)
-        except (OSError, plistlib.InvalidFileException, ValueError):
+        except Exception:  # noqa: BLE001 - v0.8.40: any parse error (e.g. ExpatError) = not a valid update
             raise UpdateError("PAX-UPDATE-005", "the update has no readable Info.plist") from None
+        if not isinstance(info, dict):
+            raise UpdateError("PAX-UPDATE-005", "the update has no readable Info.plist")
         if info.get("CFBundleShortVersionString") != version:
             raise UpdateError("PAX-UPDATE-005", f"the update says {info.get('CFBundleShortVersionString')}, "
                               f"the manifest {version}")
@@ -536,8 +538,10 @@ class Updater:
         try:
             with open(new_app / "Contents" / "Info.plist", "rb") as fh:
                 info = plistlib.load(fh)
-        except (OSError, plistlib.InvalidFileException, ValueError):
+        except Exception:  # noqa: BLE001 - v0.8.40: any parse error (e.g. ExpatError) = not a valid download
             raise UpdateError("PAX-UPDATE-005", "the download has no readable Info.plist") from None
+        if not isinstance(info, dict):
+            raise UpdateError("PAX-UPDATE-005", "the download has no readable Info.plist")
         if info.get("CFBundleShortVersionString") != version:
             raise UpdateError("PAX-UPDATE-005", f"the download says {info.get('CFBundleShortVersionString')}, "
                               f"the manifest {version}")
