@@ -1,0 +1,47 @@
+{
+ "key_id": "3369066c",
+ "payload": {
+  "minimum_version": "0.8.0",
+  "mirrors": [],
+  "parts": {
+   "base_urls": [
+    "https://cdn.jsdelivr.net/gh/paxtechnologies/pax-apple@releases/parts/0.8.40/",
+    "https://github.com/paxtechnologies/pax-apple/releases/download/v0.8.40/"
+   ],
+   "files": [
+    {
+     "name": "Pax-0.8.40.zip.part-000",
+     "sha256": "1e4007da650f81b05dad91ced94943f7cd5d8490f92db7a213e9c4f01a6c79b0",
+     "size": 15728640
+    },
+    {
+     "name": "Pax-0.8.40.zip.part-001",
+     "sha256": "daa83af79c2c514512ae3350205a93274716087d312b7ac2a96a078bc4fd8185",
+     "size": 15728640
+    },
+    {
+     "name": "Pax-0.8.40.zip.part-002",
+     "sha256": "de0b127d06b261ba9a69ee189428958870c41b05fd98f3529414c0730c4f1b58",
+     "size": 15728640
+    },
+    {
+     "name": "Pax-0.8.40.zip.part-003",
+     "sha256": "8d8a0958e22af7ca8954e75cc4cd966ce7421765bfe72c636dd5ade424d7d8ad",
+     "size": 15728640
+    },
+    {
+     "name": "Pax-0.8.40.zip.part-004",
+     "sha256": "0965a1863c475e07f56b4d760d45f4477b2114c06ca0dd7f65ece40c4bc86cf1",
+     "size": 14492329
+    }
+   ]
+  },
+  "published_at": "2026-12-01T08:29:27+00:00",
+  "schema": "pax.update.v1",
+  "sha256": "23885b16612f3935e9928088127a9c7f755e217c5f2b6c07650b16e30cc075a9",
+  "size": 77406889,
+  "url": "https://github.com/paxtechnologies/pax-apple/releases/download/v0.8.40/Pax-0.8.40.zip",
+  "version": "0.8.40"
+ },
+ "signature": "NggW6DSHtIF/5UrxP5VpOjjdKQOvTUeyqHARjuYn8KTvqXQthJXRL3LD3iBEqUt/wSR0zrWi3zgzQIcuS7igDQ=="
+}
