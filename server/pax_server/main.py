@@ -538,7 +538,10 @@ def create_app(settings: Optional[Settings] = None, clock: Optional[Clock] = Non
             "categories": {"bypass": True,
                            "remote_desktop": blocklist.remote_desktop_blocked(acct["id"]),
                            # v0.8.18: the extra family-filter layer (Advanced).
-                           "family_layer": blocklist.family_layer(acct["id"])},
+                           "family_layer": blocklist.family_layer(acct["id"]),
+                           # v0.8.39: the named exception; true = blocked (Macs only, never
+                           # in the DoH feed for iPhones and iPads).
+                           "chatgpt_openai": blocklist.chatgpt_openai_blocked(acct["id"])},
         }
 
     @app.get("/v1/devices/{device_id}")

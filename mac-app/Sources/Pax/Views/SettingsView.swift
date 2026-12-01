@@ -245,6 +245,7 @@ private struct MacDetailsSettings: View {
                 }
             }
             FamilyLayerSettings()
+            ChatGPTSettings()                                  // v0.8.39
             // v0.8.23: brief backup-filter episodes (e.g. after an update) aren't shown; no raw codes.
             let notices = SecurityNotices.visible(mac.guardStatus?.tamper?.recent ?? [])
             if !notices.isEmpty {
@@ -305,6 +306,59 @@ private struct FamilyLayerSettings: View {
                 Button("Keep it on", role: .cancel) {}
             } message: {
                 Text(AppSettingsLayout.Line.familyLayerRule)
+            }
+        }
+    }
+}
+
+/// v0.8.39 Settings › Advanced: "ChatGPT and OpenAI", the one named exception. Blocked by
+/// default; allowing waits the full turn-off wait (trusted person first); blocking again is
+/// instant. Shown once Pax has read the setting (an older pax-guard or server: hidden).
+private struct ChatGPTSettings: View {
+    @EnvironmentObject var mac: MacProtectModel
+    @State private var confirmAllow = false
+
+    var body: some View {
+        if mac.chatgptKnown {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ChatGPTException.title).font(Theme.body(15, weight: .medium))
+                        .foregroundStyle(Theme.primaryText)
+                    Spacer(minLength: 8)
+                    Text(ChatGPTException.stateLabel(mac.chatgptState))
+                        .font(Theme.body(13, weight: .medium)).foregroundStyle(Theme.mutedText)
+                }
+                switch mac.chatgptState {
+                case .blocked:
+                    DetailText(ChatGPTException.blockedLine)
+                    DetailText(ChatGPTException.rule + " " + ChatGPTException.macOnly)
+                    Button(ChatGPTException.allowButton) { confirmAllow = true }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(mac.busy)
+                case .waiting(let p):
+                    TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                        let left = max(0, p.effective_at - Int(ctx.date.timeIntervalSince1970))
+                        DetailText(p.status == "notifying" ? ChatGPTException.notifying
+                                   : ChatGPTException.waitingLine(seconds: left))
+                    }
+                    Button(ChatGPTException.cancelButton) { mac.cancelChatGPT() }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(mac.busy)
+                case .allowed:
+                    DetailText(ChatGPTException.allowedLine)
+                    Button(ChatGPTException.blockButton) { mac.blockChatGPT() }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(mac.busy)
+                }
+                if let n = mac.chatgptNotice {
+                    NoteRow(icon: "checkmark.circle", text: n)
+                }
+            }
+            .alert(ChatGPTException.confirmTitle, isPresented: $confirmAllow) {
+                Button(ChatGPTException.confirmStart) { mac.requestChatGPT() }
+                Button(ChatGPTException.confirmKeep, role: .cancel) {}
+            } message: {
+                Text(ChatGPTException.rule)
             }
         }
     }

@@ -14,6 +14,8 @@ swiftask.ai
 multiplechat.ai
 # OpenAI as a whole (Ruben 2026-10-24): ChatGPT agent/Operator and Atlas drive a browser;
 # chatgpt.com was already blocked, this covers openai.com and every subdomain.
+# v0.8.39: blocked by default; a user may allow "ChatGPT and OpenAI" on their Mac after their
+# full turn-off wait (the one named exception, pax_restricted.chatgpt_covers). Nothing else here.
 openai.com
 # Grok (Ruben 2026-10-24): its image tool has a mode that makes nude images. x.ai covers
 # grok.x.ai and api.x.ai. Grok inside the X app can't be split from x.com by DNS.

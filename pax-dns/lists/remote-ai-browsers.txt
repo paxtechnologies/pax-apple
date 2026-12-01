@@ -4,8 +4,12 @@
 # browser is blocked. ChatGPT's "Work" cloud browser is a remote computer the
 # user can take over, which goes round every filter on this device. The stream
 # for that takeover couldn't be told apart from the rest of ChatGPT, so the
-# whole service is blocked. openai.com itself (docs, API, platform) is NOT
-# blocked: only its chat.* hosts are listed.
+# whole service is blocked. openai.com as a whole is blocked through
+# lists/pax-always.txt (since 2026-10-24); only its chat.* hosts are listed here.
+# v0.8.39: ChatGPT and OpenAI (chatgpt.com, openai.com, oaistatic.com,
+# oaiusercontent.com) are the ONE named exception a user can ask for on a Mac,
+# after their full turn-off wait (pax_restricted.chatgpt_covers). Manus and every
+# other entry can never be excepted.
 # Hand-curated by Pax (GPL-3.0-only). Suffix match in DNS (pax-dns, the Mac
 # forwarder): each entry blocks itself and every subdomain. The Mac's
 # /etc/hosts layer matches exact names, so a few busy subdomains are listed

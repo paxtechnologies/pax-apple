@@ -26,6 +26,15 @@ same path: your partner told first (fail closed), cancellable, applied only when
 its time is up. Its wait is a fixed hour (PAX_MAX_OFF_SECONDS, the project's rule,
 2026-10-16), not your own wait (action "pax_max_off", key "pax-max").
 
+v0.8.39: the one named exception "ChatGPT and OpenAI" (pax_restricted.chatgpt_covers).
+Blocked by default. Allowing it is a loosening, so it goes through exactly the path an
+exception does: your partner told first (fail closed), then your full turn-off wait,
+cancellable (action "chatgpt_allow", key "chatgpt-openai"). Blocking it again is
+instant and cancels a waiting request. An exception request for any one of its names
+(chatgpt.com, platform.openai.com...) becomes this request instead of PAX-DNS-010; every
+other always-blocked site is still refused. It is kept here, not in any list, so a filter
+pack update can neither drop it nor switch it on.
+
 Stored in /Library/PaxGuard/state/blocklist.json (root 0600; the state folder
 is root 0700). Pending changes apply when the wall clock is past their time
 and, if network time is known, that agrees too.
@@ -47,11 +56,21 @@ SITE_ACTIONS = ("unblock", "allow")
 PAX_MAX_KEY = "pax-max"           # v0.8.12: the "domain" of a pax_max_off request
 PAX_MAX_OFF_SECONDS = 3600        # v0.8.12: turning Pax Max off waits a fixed hour
 FAMILY_LAYER_KEY = "family-layer"  # v0.8.18: the "domain" of a family_layer_off request
+CHATGPT_KEY = "chatgpt-openai"     # v0.8.39: the "domain" of a chatgpt_allow request
+CHATGPT_LABEL = "ChatGPT and OpenAI"
 _DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9-]{1,62}$")
 
 
 RESTRICTED_CODE = "PAX-DNS-010"
 RESTRICTED_MESSAGE = "This site is in a category Pax always blocks, so it can't be allowed."
+
+
+def _chatgpt_covers(d: str) -> bool:
+    try:
+        import pax_restricted as pr
+    except ImportError:          # pragma: no cover - pax_restricted ships next to this file
+        return False
+    return pr.chatgpt_covers(d)
 
 
 class BlocklistError(Exception):
@@ -149,6 +168,11 @@ class LocalBlocklist:
                     elif r["action"] == "family_layer_off":
                         data["family_layer"] = False
                         done.append("turn off the extra family filter")
+                        applied.append(r)
+                        continue
+                    elif r["action"] == "chatgpt_allow":
+                        data["chatgpt_allowed"] = True
+                        done.append("allow ChatGPT and OpenAI on this Mac")
                         applied.append(r)
                         continue
                     elif r["action"] == "allow":
@@ -321,6 +345,46 @@ class LocalBlocklist:
         out = self._request("family_layer_off", FAMILY_LAYER_KEY, label="the extra family filter")
         return {"request": out["request"]}
 
+    # ------------------------------- v0.8.39 "ChatGPT and OpenAI" exception
+    def chatgpt_allowed(self) -> bool:
+        """The named exception is in effect: only an exact True saved after its wait."""
+        self.apply_due()
+        return self._load().get("chatgpt_allowed") is True
+
+    def chatgpt_pending(self) -> dict | None:
+        self.apply_due()
+        now = int(self.clock())
+        for r in self._load()["pending"]:
+            if r["action"] == "chatgpt_allow" and r["status"] in ("pending", "notifying"):
+                return self._req_view(r, now)
+        return None
+
+    def chatgpt_block(self) -> bool:
+        """Instant (stricter): blocked again, and any waiting request is cancelled
+        (no partner email needed: nothing is loosened). True if it was allowed or waiting."""
+        with self._lock:
+            data = self._load()
+            was = data.get("chatgpt_allowed") is True
+            data["chatgpt_allowed"] = False
+            gates, waiting = [], False
+            for r in data["pending"]:
+                if r["action"] == "chatgpt_allow" and r["status"] in ("pending", "notifying"):
+                    if r["status"] == "notifying":
+                        gates.append(r["id"])
+                    r["status"] = "cancelled"
+                    waiting = True
+            self._save(data)
+        for rid in gates:
+            if self.partner:
+                self.partner.drop_gate({"type": "blocklist", "id": rid})
+        return was or waiting
+
+    def request_chatgpt_allow(self) -> dict:
+        """A loosening: the partner first (fail closed), then the user's full turn-off wait."""
+        if self._load().get("chatgpt_allowed") is True:
+            return {"request": None, "list": self.view()}
+        return self._request("chatgpt_allow", CHATGPT_KEY, label=CHATGPT_LABEL)
+
     # ---------------------------------------------------- v0.8.12 Pax Max
     def pax_max(self, default: bool) -> bool:
         """Pax Max in effect: the last switch here, else the set-up choice."""
@@ -382,13 +446,15 @@ class LocalBlocklist:
         if has_partner:
             what = {"unblock": f"unblock {d}", "unblock_app": f"unblock the app {label or d}",
                     "pax_max_off": "turn off Pax Max (the image blur)",
-                    "family_layer_off": "turn off the extra family filter (Pax's own filter stays on)"}.get(
+                    "family_layer_off": "turn off the extra family filter (Pax's own filter stays on)",
+                    "chatgpt_allow": "allow ChatGPT and OpenAI on their Mac"}.get(
                 action, f"allow {d} (a site Pax blocks)")
             when_you = "in 1 hour" if action == "pax_max_off" else "after your turn-off wait"
             when_they = "in 1 hour" if action == "pax_max_off" else "after their turn-off wait"
+            what_you = "allow ChatGPT and OpenAI on your Mac" if action == "chatgpt_allow" else what
             ok = self.partner.notify(
                 f"blocklist_{action}_requested", "Pax: change requested",
-                f"You asked to {what}. It takes effect {when_you}; you can cancel before then.",
+                f"You asked to {what_you}. It takes effect {when_you}; you can cancel before then.",
                 f"Your Pax partner asked to {what}. It takes effect {when_they}.",
                 gate={"type": "blocklist", "id": r["id"]})
             if not ok:
@@ -433,6 +499,9 @@ class LocalBlocklist:
 
     def request_allow(self, raw: str) -> dict:
         d = normalise(raw)
+        if _chatgpt_covers(d):
+            # v0.8.39: one of ChatGPT's or OpenAI's names: the named exception, same wait.
+            return self.request_chatgpt_allow()
         self.check_allowable(d)     # before any wait or partner email
         if len(self._load()["allowed"]) >= MAX_ALLOWED:
             raise BlocklistError("PAX-DNS-009", "too many exceptions")
@@ -441,6 +510,9 @@ class LocalBlocklist:
     def remove_allow(self, raw: str) -> dict:
         """Ending an exception is instant (it makes Pax stricter)."""
         d = normalise(raw)
+        if _chatgpt_covers(d):
+            self.chatgpt_block()     # v0.8.39: the named exception ends at once
+            return self.view()
         with self._lock:
             data = self._load()
             data["allowed"].pop(d, None)

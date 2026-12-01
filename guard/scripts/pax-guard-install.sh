@@ -12,6 +12,12 @@
 # runs one enforcement cycle and checks launchd has the daemon. Exits non-zero
 # (and leaves nothing loaded) if anything fails, so the app can roll back.
 #
+# v0.8.39: that last promise is now kept. Once this script has started copying files,
+# any failure (a die with its PAX-GUARD code, or any other error) boots the daemon out,
+# undoes the first enforcement cycle (hosts block, pf anchor, DNS, quarantined apps put
+# back) and removes the plist and /Library/PaxGuard before exiting non-zero. It never
+# touches accounts or profiles; the app's rollback does those, and checks the result.
+#
 # v0.5 also installs Pax's curated lists (bin/lists/*.txt: cloud PCs / remote
 # browsers / proxies, remote desktop) and, if the app bundles it, the Pax Image
 # Blur Firefox add-on at /Library/PaxGuard/extensions/pax-image-blur.xpi (world-
@@ -34,6 +40,58 @@ PLIST="/Library/LaunchDaemons/${LABEL}.plist"
 SRC=""; CONFIG=""; PROFILE=""
 
 die() { echo "pax-guard-install: $*" >&2; exit 1; }
+
+# v0.8.39: undo a partial install (see the header). Set once files start being copied.
+STARTED=0
+undo_partial() {
+  echo "pax-guard-install: undoing the partial install" >&2
+  /bin/launchctl bootout "system/${LABEL}" >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5; do
+    /bin/launchctl print "system/${LABEL}" >/dev/null 2>&1 || break
+    sleep 1
+  done
+  # The first cycle may have written the hosts block, the pf anchor and DNS settings, or
+  # quarantined apps: pax-guard's own uninstall step puts those back.
+  if [[ -f "$DEST/bin/pax-guard-launch.sh" && -f "$DEST/bin/pax_guard.py" ]]; then
+    /bin/sh "$DEST/bin/pax-guard-launch.sh" uninstall >/dev/null 2>&1 || true
+  fi
+  /usr/bin/sed -i '' '/^# BEGIN PAX (managed by pax-guard/,/^# END PAX$/d' /etc/hosts 2>/dev/null || true
+  /sbin/pfctl -a com.apple/250.org.paxpeace.pax -F all >/dev/null 2>&1 || true
+  /usr/sbin/networksetup -listallnetworkservices 2>/dev/null | /usr/bin/tail -n +2 | while IFS= read -r svc; do
+    svc="${svc#\*}"
+    if /usr/sbin/networksetup -getdnsservers "$svc" 2>/dev/null | /usr/bin/grep -qx '127.0.0.1'; then
+      /usr/sbin/networksetup -setdnsservers "$svc" Empty || true
+    fi
+  done
+  if [[ -d "$DEST/quarantine" ]] && [[ -n "$(ls -A "$DEST/quarantine" 2>/dev/null)" ]]; then
+    mkdir -p "/Users/Shared/Pax quarantine"
+    mv "$DEST/quarantine/"* "/Users/Shared/Pax quarantine/" 2>/dev/null || true
+  fi
+  rm -f "$PLIST" "/Library/LaunchAgents/org.paxpeace.pax-login.plist" \
+        "/Library/LaunchAgents/org.paxpeace.pax-installs.plist"
+  rm -rf "$DEST"
+  /usr/bin/dscacheutil -flushcache 2>/dev/null || true
+  /usr/bin/killall -HUP mDNSResponder 2>/dev/null || true
+  local left=""
+  /bin/launchctl print "system/${LABEL}" >/dev/null 2>&1 && left="$left daemon"
+  [[ -e "$PLIST" ]] && left="$left plist"
+  [[ -e "$DEST" ]] && left="$left /Library/PaxGuard"
+  /usr/bin/grep -q '^# BEGIN PAX' /etc/hosts 2>/dev/null && left="$left hosts-block"
+  if [[ -n "$left" ]]; then
+    echo "pax-guard-install: couldn't fully undo the partial install (still there:$left)" >&2
+  else
+    echo "pax-guard-install: partial install undone" >&2
+  fi
+}
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [[ $rc -ne 0 && "$STARTED" == 1 ]]; then
+    undo_partial
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -70,6 +128,7 @@ elif ! clt_python_ok; then
   die "PAX-GUARD-002: this copy of Pax has no Developer ID signed runtime (Team ID $TEAM_ID) and the Command Line Tools aren't installed"
 fi
 
+STARTED=1     # v0.8.39: from here on, any failure undoes what this run installed
 install -d -o root -g wheel -m 0755 "$DEST" "$DEST/bin"
 install -d -o root -g wheel -m 0700 "$DEST/state" "$DEST/quarantine"
 install -o root -g wheel -m 0644 "$SRC/pax_guard.py" "$SRC/guard_config.py" "$SRC/guard_runtime.py" "$DEST/bin/"

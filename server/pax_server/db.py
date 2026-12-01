@@ -237,6 +237,11 @@ class Database:
         if "dns_family_layer" not in cols:
             self._conn.execute(
                 "ALTER TABLE accounts ADD COLUMN dns_family_layer INTEGER NOT NULL DEFAULT 0")
+        # v0.8.39: the named "ChatGPT and OpenAI" exception (Macs only). Blocked (1) by
+        # default; 0 only once a 'chatgpt_openai_off' request's wait has ended.
+        if "block_chatgpt_openai" not in cols:
+            self._conn.execute(
+                "ALTER TABLE accounts ADD COLUMN block_chatgpt_openai INTEGER NOT NULL DEFAULT 1")
         # v0.8.8: Pax DNS settings for iPhones/iPads on Pax's own filter.
         for col in ("dns_x_media", "dns_bluesky_media", "dns_youtube_restricted"):
             if col not in cols:

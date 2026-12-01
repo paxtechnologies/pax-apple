@@ -75,8 +75,10 @@ def test_bypass_list_in_browser_blocklists():
     wf = browser(gp, mpol.FIREFOX_DOMAIN)["WebsiteFilter"]["Block"]
     assert "*://sensepc.com/*" in wf and "*://*.sensepc.com/*" in wf
     # v0.8.1: without the bypass list, only the always-on remote AI browsers remain.
+    # v0.8.39: Manus; ChatGPT and OpenAI are pax-guard's (DNS + hosts) so their exception can work.
     wf_off = browser(build(block_bypass_sites=False), mpol.FIREFOX_DOMAIN)["WebsiteFilter"]["Block"]
-    assert "*://chatgpt.com/*" in wf_off and "*://sensepc.com/*" not in wf_off
+    assert "*://manus.im/*" in wf_off and "*://sensepc.com/*" not in wf_off
+    assert "*://chatgpt.com/*" not in wf_off
     assert len(browser(gp, mpol.CHROME_DOMAIN)["URLBlocklist"]) < 1000   # Chrome's documented cap
 
 

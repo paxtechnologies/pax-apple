@@ -19,6 +19,13 @@ Rules (README "Blocked sites"):
     always on. "remote_desktop" is on by default; switching it OFF is a request
     ('remote_desktop_off') with the same wait, cancel and partner email;
     switching it back ON is immediate and cancels a pending request.
+  * v0.8.39: "chatgpt_openai" (ChatGPT and OpenAI, pax_restricted.chatgpt_covers) is the
+    one named exception among the sites Pax always blocks. Blocked by default; turning the
+    block OFF is a request ('chatgpt_openai_off') with the user's full wait, the partner
+    told first (fail closed) and cancel; blocking again is immediate. An allow-list request
+    for one of its names becomes this request instead of PAX-DNS-010. It reaches Macs only
+    (/v1/guard/config); the per-user DoH feed for iPhones and iPads never carries it, and the
+    effective allow-list never holds its names.
   * Every entry covers the domain and all its subdomains.
   * pax-dns reads the *effective* lists: entries, minus removals whose wait has
     ended, plus exceptions whose wait has ended. `apply_due` writes those changes
@@ -108,7 +115,19 @@ CATEGORIES = {
     # immediate, off waits like a removal (it loosens the filter).
     "family_layer": {"title": "Extra family filter (Advanced)",
                      "can_turn_off": True},
+    # v0.8.39: the named exception, Macs only (see the module docstring).
+    "chatgpt_openai": {"title": "ChatGPT and OpenAI",
+                       "can_turn_off": True},
 }
+# v0.8.39: ChatGPT and OpenAI blocked, until a 'chatgpt_openai_off' request's wait ends.
+CHATGPT_SQL = """
+SELECT CASE WHEN a.block_chatgpt_openai = 0 THEN 0
+            WHEN EXISTS (SELECT 1 FROM blocklist_requests r
+                         WHERE r.account_id = a.id AND r.action = 'chatgpt_openai_off'
+                           AND r.status = 'pending' AND r.effective_at <= :now) THEN 0
+            ELSE 1 END
+FROM accounts a WHERE a.id = :acct
+"""
 # v0.8.18: the extra family layer, on until a 'family_layer_off' request's wait ends.
 FAMILY_LAYER_SQL = """
 SELECT CASE WHEN a.dns_family_layer = 0 THEN 0
@@ -119,7 +138,8 @@ SELECT CASE WHEN a.dns_family_layer = 0 THEN 0
 FROM accounts a WHERE a.id = :acct
 """
 CATEGORY_OFF = {"remote_desktop": ("remote_desktop_off", "block_remote_desktop"),
-                "family_layer": ("family_layer_off", "dns_family_layer")}
+                "family_layer": ("family_layer_off", "dns_family_layer"),
+                "chatgpt_openai": ("chatgpt_openai_off", "block_chatgpt_openai")}
 
 
 @dataclass
@@ -247,6 +267,9 @@ class Blocklist:
                 elif r["action"] == "family_layer_off":
                     self.db.execute("UPDATE accounts SET dns_family_layer=0 WHERE id=?",
                                     (r["account_id"],))
+                elif r["action"] == "chatgpt_openai_off":
+                    self.db.execute("UPDATE accounts SET block_chatgpt_openai=0 WHERE id=?",
+                                    (r["account_id"],))
                 elif r["action"] in LEGACY_MEDIA_OFF_ACTIONS:
                     # v0.8.13: never applied (db.py refuses these at start-up too).
                     self.db.execute("UPDATE blocklist_requests SET status='refused', closed_at=? WHERE id=?",
@@ -267,6 +290,7 @@ class Blocklist:
                     "rotate_token": "your old Pax DNS address has stopped working",
                     "remote_desktop_off": "remote desktop services are no longer blocked",
                     "family_layer_off": "the extra family filter is off (Pax's own filter still applies)",
+                    "chatgpt_openai_off": "ChatGPT and OpenAI are allowed on your Mac",
                 }[r["action"]]
                 # The partner was told when it was requested; this is news only.
                 self._notify(acct, f"blocklist_{r['action']}_applied", "Pax: change now in effect",
@@ -368,6 +392,13 @@ class Blocklist:
     def request_allow(self, acct, raw: str) -> dict:
         domain = self._domain(raw)
         aid = acct["id"]
+        if restricted.pr.chatgpt_covers(domain):
+            # v0.8.39: one of ChatGPT's or OpenAI's names is the named exception (same wait,
+            # partner first), never a plain allow-list entry.
+            if not self.chatgpt_openai_blocked(aid):
+                raise Conflict("ChatGPT and OpenAI are already allowed on your Mac")
+            status, out = self.set_category(acct, "chatgpt_openai", False)
+            return {"request": out.get("request"), "category": "chatgpt_openai", "list": self.view(acct)}
         self.apply_due(aid)
         if self._entry(aid, "block", domain):
             raise Conflict(f"{display_domain(domain)} is on your blocked list; "
@@ -396,6 +427,9 @@ class Blocklist:
         """Dropping an exception is more protection, so it is immediate."""
         domain = self._domain(raw)
         aid = acct["id"]
+        if restricted.pr.chatgpt_covers(domain):
+            self.set_category(acct, "chatgpt_openai", True)     # v0.8.39: blocked again at once
+            return self.view(acct)
         self.apply_due(aid)
         now = self.now()
         with self.db.transaction():
@@ -439,6 +473,7 @@ class Blocklist:
             "rotate_token": "change your Pax DNS address",
             "remote_desktop_off": "stop blocking remote desktop services",
             "family_layer_off": "turn off the extra family filter",
+            "chatgpt_openai_off": "allow ChatGPT and OpenAI on your Mac",
         }[action]
         what_partner = {
             "unblock": f"unblock {shown}",
@@ -448,6 +483,8 @@ class Blocklist:
             "remote_desktop_off": "stop blocking remote desktop and remote-access services "
                                   "(another computer isn't filtered by Pax)",
             "family_layer_off": "turn off the extra family filter (Pax's own filter stays on)",
+            "chatgpt_openai_off": "allow ChatGPT and OpenAI on their Mac (Pax blocks them by default "
+                                  "because their agent mode is a browser Pax can't filter)",
         }[action]
         self._notify(
             acct, f"blocklist_{action}_requested", "Pax: change requested",
@@ -478,7 +515,8 @@ class Blocklist:
         shown = (display_domain(r["domain"]) if r["domain"] else
                  {"rotate_token": "the DNS address change",
                   "remote_desktop_off": "turning off remote desktop blocking",
-                  "family_layer_off": "turning off the extra family filter"}.get(
+                  "family_layer_off": "turning off the extra family filter",
+                  "chatgpt_openai_off": "allowing ChatGPT and OpenAI"}.get(
                      r["action"], r["action"]))
         self._notify(acct, f"blocklist_{r['action']}_cancelled", "Pax: change cancelled",
                      f"You cancelled the pending change for {shown}. Well done.",
@@ -496,7 +534,14 @@ class Blocklist:
         row = self.db.one(FAMILY_LAYER_SQL, {"acct": account_id, "now": self.now()})
         return False if row is None else bool(row[0])
 
+    def chatgpt_openai_blocked(self, account_id: str) -> bool:
+        """v0.8.39: True (blocked) unless the named exception's wait has ended."""
+        row = self.db.one(CHATGPT_SQL, {"acct": account_id, "now": self.now()})
+        return True if row is None else bool(row[0])
+
     def category_enabled(self, account_id: str, category: str) -> bool:
+        if category == "chatgpt_openai":
+            return self.chatgpt_openai_blocked(account_id)
         if category == "family_layer":
             return self.family_layer(account_id)
         if category == "remote_desktop":
@@ -509,6 +554,7 @@ class Blocklist:
         pending = self._pending(aid, "remote_desktop_off", None)
         rd = self.remote_desktop_blocked(aid)
         fpending = self._pending(aid, "family_layer_off", None)
+        cpending = self._pending(aid, "chatgpt_openai_off", None)
         return {
             "now": self.now(),
             "categories": [
@@ -517,6 +563,10 @@ class Blocklist:
                  "pending": self._request_view(pending) if pending else None},
                 {"id": "family_layer", **CATEGORIES["family_layer"], "enabled": self.family_layer(aid),
                  "pending": self._request_view(fpending) if fpending else None},
+                # v0.8.39: enabled = blocked (the default); Macs only.
+                {"id": "chatgpt_openai", **CATEGORIES["chatgpt_openai"],
+                 "enabled": self.chatgpt_openai_blocked(aid),
+                 "pending": self._request_view(cpending) if cpending else None},
             ],
             "delay_seconds": self.delay(acct),
         }

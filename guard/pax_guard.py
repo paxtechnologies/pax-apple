@@ -93,7 +93,7 @@ import pax_restricted as pr  # noqa: E402
 
 grt.ssl_env()   # v0.8.6: the bundled CPython trusts macOS's /etc/ssl/cert.pem, like /usr/bin/python3
 
-VERSION = "0.8.37"
+VERSION = "0.8.39"
 
 
 # v0.8.23: a short backup-filter episode (pax-guard restarting after an update starts on
@@ -589,6 +589,33 @@ class Guard:
         return cats.get("family_layer") is True
 
     @property
+    def chatgpt_allowed(self) -> bool:
+        """v0.8.39: the user's named "ChatGPT and OpenAI" exception is in effect (its full
+        turn-off wait is over, the trusted person was told first). Local escrow keeps it
+        with the waited changes; server escrow reads the account's category, where only an
+        explicit `"chatgpt_openai": false` (not blocked) counts. Anything unreadable, missing
+        or released keeps them blocked."""
+        if self.cfg.local_escrow:
+            try:
+                return self.blocklist.chatgpt_allowed()
+            except Exception:  # noqa: BLE001 - unreadable state: the stricter choice
+                return False
+        cats = self.remote.get("categories") or {}
+        return cats.get(pr.CHATGPT_EXCEPTION_ID) is False
+
+    def chatgpt_view(self) -> dict:
+        """settings.get / status: the named exception's state for the app."""
+        local = self.cfg.local_escrow
+        pending = None
+        if local:
+            try:
+                pending = self.blocklist.chatgpt_pending()
+            except Exception:  # noqa: BLE001
+                pending = None
+        return {"allowed": self.chatgpt_allowed, "local": local, "pending": pending,
+                "title": pr.CHATGPT_EXCEPTION_TITLE}
+
+    @property
     def local_adblock(self) -> bool:
         """v0.8.7: "Ads and trackers" on local escrow: the Home switch once used
         (state/settings.json, so updates and restarts keep it), else the set-up choice."""
@@ -613,6 +640,9 @@ class Guard:
                 "family_layer": self.family_layer,
                 "family_layer_local": local,
                 "family_layer_pending": self.blocklist.family_layer_pending() if local else None,
+                # v0.8.39: the named "ChatGPT and OpenAI" exception (local: switched here;
+                # server escrow: an account category with the same wait).
+                "chatgpt_openai": self.chatgpt_view(),
                 "changed_at": st.get("changed_at") if isinstance(st, dict) else None}
 
     def _save_setting(self, key: str, value: bool) -> None:
@@ -817,7 +847,7 @@ class Guard:
                                 protected=protected, categories=categories,
                                 bypass_list=self._load_json("bypass.json", []),
                                 exceptions=list(self.remote.get("allowed", [])),
-                                restricted=self.restricted_sites(),
+                                restricted=self.restricted_sites(honour_chatgpt=True),
                                 restricted_exact=self.restricted_ad_names(ads_raw))
 
     def curated(self, category: str) -> list[str]:
@@ -937,18 +967,26 @@ class Guard:
         cats = [c for c in cats if not any(c == e or c.endswith("." + e) for e in exceptions)]
         rule = self.media_converter_rule()
         return dnsf.Policy(blocked=list(self.remote.get("blocked", [])), exceptions=exceptions,
-                           categories=cats, restricted=self.restricted_sites(),
+                           categories=cats, restricted=self.restricted_sites(honour_chatgpt=True),
                            restricted_rules=[rule] if rule else [], never_except=pr.RestrictedCheck(),
-                           youtube_restricted=self.youtube_restricted, family_layer=self.family_layer)
+                           youtube_restricted=self.youtube_restricted, family_layer=self.family_layer,
+                           chatgpt_allowed=self.chatgpt_allowed)
 
     # ------------------------------------------- v0.8.1 restricted categories
-    def restricted_sites(self) -> list[str]:
+    def restricted_sites(self, honour_chatgpt: bool = False) -> list[str]:
         """Always-on sites no exception frees: the media converters, the
-        remote AI browsers and (v0.8.13) X's and Bluesky's media servers."""
+        remote AI browsers and (v0.8.13) X's and Bluesky's media servers.
+
+        v0.8.39: with `honour_chatgpt` (the hosts block and the forwarder only) and the
+        user's "ChatGPT and OpenAI" exception in effect, ChatGPT's and OpenAI's own names
+        are left out. Exception requests always see the full list."""
         out: list[str] = []
         for cat in gc.RESTRICTED_CATEGORIES:
             out += self.curated(cat)
-        return out + list(gc.ALWAYS_BLOCKED_MEDIA_NAMES)
+        out += list(gc.ALWAYS_BLOCKED_MEDIA_NAMES)
+        if honour_chatgpt and self.chatgpt_allowed:
+            out = [n for n in out if not pr.chatgpt_covers(n)]
+        return out
 
     def media_converter_rule(self):
         path = gc.find_list("media_converter_rule", self.list_dirs)
@@ -1033,6 +1071,12 @@ class Guard:
             self.tamper_log.append("setting:family_layer", {"from": True, "to": False, "request_id": r.get("id")})
             log("extra family filter off (the wait is over)")
             self.update_forwarder_policy()
+        if r.get("action") == "chatgpt_allow":
+            self.tamper_log.append("setting:chatgpt_openai", {"from": "blocked", "to": "allowed",
+                                                             "request_id": r.get("id")})
+            log("ChatGPT and OpenAI allowed (the turn-off wait is over)")
+            self.update_forwarder_policy()
+            self._enforce_hosts_quietly()
 
     def handle_pax_max(self, cmd: str, req: dict, uid) -> dict:
         """paxmax.get / paxmax.on (instant) / paxmax.off (partner first, then a fixed
@@ -1078,8 +1122,8 @@ class Guard:
         if self.forwarder is None:
             return
         key = json.dumps([self.remote.get("blocked"), self.remote.get("allowed"),
-                          self.remote_desktop_blocked, self.youtube_restricted, self.family_layer],
-                         sort_keys=True)
+                          self.remote_desktop_blocked, self.youtube_restricted, self.family_layer,
+                          self.chatgpt_allowed], sort_keys=True)
         if key != getattr(self, "_policy_key", None):
             self._policy_key = key
             self.forwarder.set_policy(self.forwarder_policy())
@@ -1098,9 +1142,11 @@ class Guard:
         acted: list[str] = []
         apps = self.sys.list_apps(self.app_dirs())
         bad: dict[str, gc.BypassApp] = {}
+        chatgpt = self.chatgpt_allowed          # v0.8.39: the ChatGPT app (only) may stay
         for path in apps:
-            hit = gc.is_bypass_app(os.path.basename(path), self.sys.bundle_id(path))
-            if hit:
+            bid = self.sys.bundle_id(path)
+            hit = gc.is_bypass_app(os.path.basename(path), bid)
+            if hit and not (chatgpt and gc.chatgpt_app_excepted(hit, bid)):
                 bad[path] = hit
         for pid, comm in self.sys.processes():
             bundle = gc.app_bundle_of(comm)
@@ -1109,7 +1155,10 @@ class Guard:
                     self.sys.kill(pid)
                     acted.append(f"killed virtual machine {comm.rsplit('/', 1)[-1]} ({pid})")
                 continue
-            hit = bad.get(bundle) or gc.is_bypass_app(os.path.basename(bundle), self.sys.bundle_id(bundle))
+            bbid = self.sys.bundle_id(bundle)
+            hit = bad.get(bundle) or gc.is_bypass_app(os.path.basename(bundle), bbid)
+            if hit and bundle not in bad and chatgpt and gc.chatgpt_app_excepted(hit, bbid):
+                continue
             if hit:
                 self.sys.kill(pid)
                 acted.append(f"killed {hit.name} ({pid})")
@@ -2074,8 +2123,21 @@ class Guard:
                         return {"ok": True, **self.list_sync.request_unblock(str(req.get("domain", "")))}
                     return {"ok": True, **self.blocklist.request_unblock(str(req.get("domain", "")))}
                 if cmd == "blocklist.allow":
+                    if self._is_chatgpt_name(req.get("domain")):
+                        # v0.8.39: ChatGPT's and OpenAI's names are the one named exception.
+                        if self.chatgpt_allowed:
+                            return {"ok": False, "code": "PAX-ESCROW-005",
+                                    "error": "ChatGPT and OpenAI are already allowed on this Mac"}
+                        out = self.set_chatgpt(True, uid)
+                        if not out.get("ok", True):
+                            return out
+                        return {"ok": True, "request": out.get("request"),
+                                "list": self.list_sync.decorate(self.blocklist.view())}
                     return {"ok": True, **self.blocklist.request_allow(str(req.get("domain", "")))}
                 if cmd == "blocklist.remove_allow":
+                    if self._is_chatgpt_name(req.get("domain")):
+                        self.set_chatgpt(False, uid)
+                        return {"ok": True, "list": self.blocklist.view()}
                     v = self.blocklist.remove_allow(str(req.get("domain", "")))
                     self._refresh_after_list_change()
                     return {"ok": True, "list": v}
@@ -2110,7 +2172,8 @@ class Guard:
                 self.sys.run, self.sys.processes, staging=staging,
                 state_file=self.state_dir / "installs.json", log=log, clock=self.sys.now,
                 blocked_entries=lambda: self._blocked_entries() if self.cfg.local_escrow else [],
-                pkg_hooks=PkgIntegrity(self))          # v0.8.34 trusted-team packages
+                pkg_hooks=PkgIntegrity(self),          # v0.8.34 trusted-team packages
+                chatgpt_allowed=lambda: self.chatgpt_allowed)   # v0.8.39 the ChatGPT app only
         return self._installer
 
     def install_home(self, uid) -> str | None:
@@ -2315,7 +2378,7 @@ class Guard:
         if any(req.get(k) is False for k in ("x_media", "bluesky_media")):
             return {"ok": False, "code": "PAX-DNS-016",
                     "error": "pictures and video on X and Bluesky are always off"}
-        keys = [k for k in ("youtube_restricted", "adblock", "family_layer") if k in req]
+        keys = [k for k in ("youtube_restricted", "adblock", "family_layer", "chatgpt_openai") if k in req]
         if not keys:
             return {"ok": False, "code": "PAX-GUARD-012", "error": "nothing to change"}
         for k in keys:
@@ -2333,6 +2396,9 @@ class Guard:
         if "family_layer" in req and self.cfg.dns_mode != "local":
             return {"ok": False, "code": "PAX-DNS-011",
                     "error": "this Mac's filtering doesn't go through Pax, so it can't change this"}
+        if "chatgpt_openai" in req and not self.cfg.local_escrow:
+            return {"ok": False, "code": "PAX-ESCROW-009",
+                    "error": "this Mac's ChatGPT setting is kept in your Pax account"}
         view = None
         if "youtube_restricted" in req:
             view = self.set_youtube_restricted(req["youtube_restricted"], uid)
@@ -2345,7 +2411,50 @@ class Guard:
             view = out["settings"]
             if out.get("request"):
                 return {"ok": True, "settings": view, "request": out["request"]}
+        if "chatgpt_openai" in req:
+            out = self.set_chatgpt(req["chatgpt_openai"], uid)
+            if not out.get("ok", True):
+                return out
+            view = out["settings"]
+            if out.get("request"):
+                return {"ok": True, "settings": view, "request": out["request"]}
         return {"ok": True, "settings": view}
+
+    @staticmethod
+    def _is_chatgpt_name(raw) -> bool:
+        import local_blocklist as lb
+        try:
+            return pr.chatgpt_covers(lb.normalise(str(raw or "")))
+        except lb.BlocklistError:
+            return False
+
+    def set_chatgpt(self, allowed: bool, uid=None) -> dict:
+        """v0.8.39: {"chatgpt_openai": true} asks for the named exception, which waits
+        like any exception (the trusted person first, fail closed, then the full
+        turn-off wait); {"chatgpt_openai": false} blocks ChatGPT and OpenAI again at
+        once (and cancels a waiting request). Both are written to the tamper log."""
+        import local_blocklist as lb
+        if self.blocklist.partner is None and self.escrow.exists():
+            self.blocklist.partner = self.escrow.partner
+        before = self.chatgpt_allowed
+        if not allowed:
+            if self.blocklist.chatgpt_block() or before:
+                self.tamper_log.append("setting:chatgpt_openai", {"from": "allowed" if before else "waiting",
+                                                                 "to": "blocked", "uid": uid})
+                log(f"ChatGPT and OpenAI blocked again (uid {uid})")
+            self._refresh_after_list_change()
+            self._background("apps", self.enforce_apps)
+            return {"ok": True, "settings": self.settings_view()}
+        if before:
+            return {"ok": True, "settings": self.settings_view()}
+        had = self.blocklist.chatgpt_pending()
+        try:
+            out = self.blocklist.request_chatgpt_allow()
+        except lb.BlocklistError as exc:
+            return {"ok": False, "code": exc.code, "error": exc.message}
+        if had is None:
+            self.tamper_log.append("setting:chatgpt_openai_requested", {"uid": uid})
+        return {"ok": True, "settings": self.settings_view(), "request": out.get("request")}
 
     def set_family_layer(self, on: bool, uid=None) -> dict:
         """v0.8.18 Advanced. On (stricter) is immediate; off loosens the filter, so

@@ -19,6 +19,29 @@ struct ProtectMacView: View {
             if let notice = mac.stillProtectedNotice, mac.deviceID == nil {
                 Card { NoteRow(icon: "checkmark.shield", text: notice) }
             }
+            // v0.8.39 (T0031): an earlier set-up stopped part-way and left Pax's background
+            // protection running on a Mac that isn't protected. One calm card, one action.
+            if mac.setUpUnfinished && mac.deviceID == nil && (mac.phase == .intro || mac.phase == .checked) {
+                unfinished
+            } else {
+                flow
+            }
+        }
+        .onAppear { mac.checkAccount() }
+    }
+
+    private var unfinished: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            StepHeader(eyebrow: "", title: GuardReconnect.unfinishedTitle, subtitle: GuardReconnect.unfinishedLine)
+            Button(GuardReconnect.unfinishedAction) { mac.finishSetUp() }
+                .buttonStyle(PrimaryButtonStyle(accent: true, large: true))
+            Text(GuardReconnect.unfinishedFootnote)
+                .font(Theme.body(12.5)).foregroundStyle(Theme.mutedText)
+        }
+    }
+
+    @ViewBuilder
+    private var flow: some View {
             if mac.phase == .intro || mac.phase == .checked {
                 StepProgress(titles: titles, current: mac.step)
             }
@@ -49,8 +72,6 @@ struct ProtectMacView: View {
             case .removed:
                 MacRemovedCard()
             }
-        }
-        .onAppear { mac.checkAccount() }
     }
 
     // MARK: Step 3: Lock it in

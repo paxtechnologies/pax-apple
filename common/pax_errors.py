@@ -185,6 +185,16 @@ CODES: list[PaxCode] = [
             "files changed, tamper snapshot changed, profile missing, profiles or system extensions changed, "
             "the enforcement cycle had to put hosts/pf/DNS/apps/VPN back, DNS canary or runtime failed). "
             "Protection re-applied, tamper log install:pkg_check_failed, partner email, state/pkg-fastpath.json off."),
+    PaxCode("PAX-MAC-034", "Set-up stopped part-way, and Pax's background protection is still on this Mac.",
+            "Your account can still make changes. Choose Finish set-up in Pax, or copy the details and send "
+            "them to us.",
+            "v0.8.39 (T0031): set-up failed and MacLockdown.rollback ran, but its check after the uninstaller "
+            "(the installed one, else the one inside Pax.app) didn't prove every part gone: launchctl print "
+            "system/org.paxpeace.pax-guard not 'could not find service', /Library/LaunchDaemons/"
+            "org.paxpeace.pax-guard.plist or /Library/PaxGuard still there, or the hosts block still in "
+            "/etc/hosts (a check that can't run counts as still there). MacLockdownError.rollbackIncomplete; "
+            "Technical lists what was left and the uninstaller's exit status. The user is still an "
+            "administrator, so Home shows \"Set-up didn't finish\" and Finish set-up replaces the leftover."),
     # ---------------------------------------------------------------- IOS
     PaxCode("PAX-IOS-001", "Pax needs Apple Configurator for this.",
             "Install Apple Configurator from the Mac App Store, then choose Apple Configurator > "

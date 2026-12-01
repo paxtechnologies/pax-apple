@@ -773,6 +773,16 @@ def all_bypass_apps(include_browsers: bool = True, include_vms: bool = True) -> 
             + list(REMOTE_AI_APPS) + (list(VM_APPS) if include_vms else []))
 
 
+def chatgpt_app_excepted(hit: BypassApp | None, bundle_id: str | None) -> bool:
+    """v0.8.39: with the user's "ChatGPT and OpenAI" exception in effect, only the
+    ChatGPT desktop app itself (its own bundle ID, not a look-alike name) stops being
+    quarantined. ChatGPT Atlas (a browser), Manus and everything else stay as they are."""
+    import pax_restricted as pr
+    if hit is None or hit.name != "ChatGPT":
+        return False
+    return (bundle_id or "").strip().lower() in pr.CHATGPT_EXCEPTION_APP_BUNDLE_IDS
+
+
 def is_bypass_app(app_folder_name: str, bundle_id: str | None,
                   apps: list[BypassApp] | None = None) -> BypassApp | None:
     """Match an installed app by bundle ID or by its .app folder name."""

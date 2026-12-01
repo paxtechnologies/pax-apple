@@ -141,8 +141,24 @@ Order (PaxCore `AppSettingsLayout.sections`):
   (Pax Image Blur); Chrome and Safari aren't covered.
 * **Advanced** (folded; v0.8.27: the Support ID moved to *Turning Pax off*): which filter is answering (and the backup's
   reason and time while it's on), filter lists, the **Extra family filter layer** switch (off by default; on
-  is immediate, off waits like a removal), security notices, where this Mac keeps its key, Pax server
-  (v0.8.28: the "For testers" note was removed).
+  is immediate, off waits like a removal), (v0.8.39) **ChatGPT and OpenAI** (below), security notices, where
+  this Mac keeps its key, Pax server (v0.8.28: the "For testers" note was removed).
+
+### ChatGPT and OpenAI (v0.8.39, Settings › Advanced, Mac only)
+
+The one named exception among the sites Pax always blocks (docs/FILTER_LISTS.md). Shown once Pax has read the
+setting (pax-guard on a Mac with its own key; the account's `chatgpt_openai` category otherwise).
+
+| State | Right of the title | Lines | Button |
+|---|---|---|---|
+| Blocked (default) | Blocked | "Pax blocks ChatGPT and OpenAI because their agent mode is a browser inside a browser that Pax can't filter." / "You can allow them on this Mac. It takes your full turn-off wait, and your trusted person is told first. Blocking them again is instant. This Mac only. iPhones and iPads keep them blocked." | *Allow after my turn-off wait* › alert "Allow ChatGPT and OpenAI?" (*Start my wait* / *Keep them blocked*) |
+| Telling the trusted person | Waiting | "Pax is telling your trusted person first. The wait starts once they're told." | *I've changed my mind* |
+| Waiting | Waiting | "Allowed in <countdown>. You can cancel any time before then." | *I've changed my mind* |
+| Allowed | Allowed | "Allowed on this Mac. Everything else Pax always blocks stays blocked." | *Block again* (instant) |
+
+Notices: "Your turn-off wait has started. ChatGPT and OpenAI stay blocked until it ends." · "ChatGPT and OpenAI
+are blocked again." · "ChatGPT and OpenAI stay blocked." Blocked Sites › *Allow a site* with one of its names:
+"ChatGPT and OpenAI will be allowed on this Mac in <countdown>. You can cancel any time before then."
 
 ### Security notices (v0.8.23)
 
@@ -206,6 +222,34 @@ plugged in…" and *Remove from list*, which hides them on this Mac only; the se
 retire anything Pax is still on). Before a phone is plugged in, two or more such set-ups show "There's more
 than one <name> on your account…".
 
+**2b. "Not confirmed" until a phone is matched (v0.8.38).** Ruben, 21 Nov 2026 (Pax 0.8.37): after a reinstall
+Home listed three iPhones all called "RDN", each "Protected"; two were 0.8.36 set-ups that stored a password and
+never installed. The server can't tell them apart: they are ordinary unreleased devices, and *checking in* is the
+account's one DNS address, shared by all its iPhones and iPads. So a phone brought back from the account
+(`restored`) shows **Not confirmed** instead of *Protected* (and instead of the trial-day headline) until it is
+confirmed (`PhoneConfirmation`):
+
+- a plugged-in phone was matched to it **by its protection profile identifier** (`org.paxpeace.pax.ios.<uuid>`;
+  recorded as `confirmedOnPhone`; a name-only match on a very old server doesn't count), or
+- it is **unambiguous**: the only unreleased USB-set-up iPhone/iPad on the whole account (hidden ones count) and
+  the server says `checking_in == true`. A unique name alone isn't enough, because checking in can't vouch for one
+  phone of two, and a set-up that never finished can have a unique name.
+
+Phones set up from this copy of the app are confirmed at set-up. Records 0.8.37 already matched carry over (0.8.37
+marked every other same-named set-up "not on this phone"; nothing else sets that mark). A turn-off wait, *Turned
+off* and *Not checking in* are server facts about that set-up and always show as they are. Only the headline
+changes: the What's blocked and Turn off cards (turn-off wait, emergency, support code, Support ID, Device details)
+are exactly as for any phone, and no new removal is offered.
+
+| State | Headline / sidebar | Line under it |
+|---|---|---|
+| restored, not matched, no other with its name | Not confirmed | "Pax hasn't matched <name> to an iPhone yet. Plug it in and choose Add iPhone or iPad to check. Nothing will be installed again." |
+| restored, not matched, two or more with its name | Not confirmed | "There's more than one <name> on your account. Plug it in and choose Add iPhone or iPad to check which one it is. Nothing will be installed again." |
+| matched by profile identifier (or unambiguous) | its real status (Protected, trial day, turn-off wait, Turned off, Not checking in) | as before |
+| a same-named set-up whose profile wasn't on the plugged-in phone | Not confirmed | "This set-up isn't on the <name> that was plugged in. It may be from a set-up that didn't finish. Removing it here only hides it on this Mac." · *Remove from list* |
+
+Device details › Status reads "Not confirmed" for the same records.
+
 **3. Never a second install.** Right before the password is stored (Keep my data), set-up reads the phone
 again: a Pax profile already there stops with `PAX-IOS-015` (shown as the recognised screen, not an error);
 a phone that was supervised before this set-up began and doesn't know this run's certificate stops with
@@ -229,3 +273,32 @@ Everything else (blocked sites, YouTube on Pax's filter, X/Bluesky media, status
 support release, trial day) is on the server and works after a reinstall. No key workaround is attempted.
 A phone Pax turned off whose profile was removed stays supervised by the old key: Keep my data can't put a
 new profile on it (`PAX-IOS-013`, now before any password is stored); *Erase and set up fresh* works.
+
+## Set-up didn't finish (v0.8.39, T0031)
+
+A Mac set-up that stopped part-way used to be undone without removing Pax's background protection when its
+installer had already started it (the undo only ran the uninstaller after a successful install), and the
+uninstaller's result was ignored. With the key on the Pax server the reinstalled app then said "Pax is still
+protecting this Mac" and offered nothing, on a Mac that was not protected at all.
+
+* **Undo:** set-up marks the background-protection step before its installer runs, so the undo always runs the
+  uninstaller (the installed one, else the one inside Pax.app) and then checks that the service, its launch
+  file, /Library/PaxGuard and the hosts block are all gone. If any can't be proven gone, set-up fails with
+  **PAX-MAC-034** "Set-up stopped part-way, and Pax's background protection is still on this Mac." / "Your
+  account can still make changes. Choose Finish set-up in Pax, or copy the details and send them to us."
+  (*Copy details* lists what was left and the uninstaller's exit status). The installer itself also undoes a
+  partial install on any failure.
+* **The app:** when pax-guard answers but this Mac is provably not protected (the account is an
+  administrator, there is no paxadmin account and no Pax profile, each positively proven; a check that can't
+  run counts as protected), *This Mac* shows:
+
+  | | |
+  |---|---|
+  | Title | Set-up didn't finish |
+  | Line | Pax started setting up this Mac but didn't finish, so this Mac isn't protected yet. Your account can still make changes. |
+  | Button | *Finish set-up* (opens the normal set-up; its installer replaces the leftover) |
+  | Small print | Finishing takes a few minutes and starts where it needs to. |
+
+  It never says "Pax is still protecting this Mac" in that case. A Mac Pax really protects (Standard
+  account, paxadmin, profile) behaves exactly as in 0.8.34. There is no in-app way to remove the leftover;
+  that is a decision for Ruben.

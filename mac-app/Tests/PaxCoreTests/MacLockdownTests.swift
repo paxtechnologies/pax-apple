@@ -29,6 +29,11 @@ final class LockdownWorld: @unchecked Sendable {
     var resetPasswordFails = false     // sysadminctl -resetPasswordFor does nothing (exit 0)
     var dsclPasswdFails = false
     var lingeringReads = 0             // directory lag: reads that still find a deleted record
+    // v0.8.39 (T0031): pax-guard on this Mac. The installer starts it before its last checks.
+    var guardInstalled = false
+    var installerFailsAfterStarting = false   // copies, starts the daemon, then exits non-zero
+    var guardSticky = false                   // the uninstaller leaves it running
+    var rollbackOutputUnreadable = false      // the check prints nothing useful
 
     /// Deleting paxadmin by any route, as the mock's macOS would.
     func deletePaxadminRecord() -> Bool {
@@ -117,6 +122,19 @@ final class LockdownWorld: @unchecked Sendable {
                                                  : "sysadminctl exit 0\ndscl delete exit 1\nrecord still there\n")
             }
             return ok()
+        case ("/bin/bash", _) where args.first?.hasSuffix("pax-guard-install.sh") == true:
+            guardInstalled = true
+            if installerFailsAfterStarting {
+                return fail("pax-guard-install: PAX-GUARD-005: pax-guard is not loaded")
+            }
+            return ok("pax-guard installed\n")
+        case ("/bin/bash", "-c") where args.contains("pax-rollback"):
+            if rollbackOutputUnreadable { return ok("") }
+            if guardSticky {
+                return ok("uninstaller: exit 1\nlabel: loaded\nplist: present\ndir: present\nhosts: present\n")
+            }
+            guardInstalled = false
+            return ok("pax-uninstall: done.\nuninstaller: exit 0\nlabel: gone\nplist: gone\ndir: gone\nhosts: gone\n")
         case ("/usr/bin/profiles", "show"):
             return ok(profileInstalled ? "profileIdentifier: org.paxpeace.pax.macos-selflock.test\n" : "")
         case ("/usr/bin/profiles", "status"):

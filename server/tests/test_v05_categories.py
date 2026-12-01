@@ -59,7 +59,8 @@ def test_turning_remote_desktop_off_waits_and_notifies_partner(tmp_path):
     e.clock.advance(72 * HOUR)
     assert _cat(e, h, "remote_desktop")["enabled"] is False
     assert e.client.get("/v1/guard/config", headers=gh).json()["categories"] == {
-        "bypass": True, "remote_desktop": False, "family_layer": False}
+        "bypass": True, "remote_desktop": False, "family_layer": False,
+        "chatgpt_openai": True}     # v0.8.39: ChatGPT and OpenAI stay blocked by default
 
 
 def test_cancel_and_turn_back_on_is_immediate(tmp_path):
