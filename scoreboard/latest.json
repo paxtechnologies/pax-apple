@@ -1,11 +1,70 @@
 {
+ "build": {
+  "bypass": 19461,
+  "final": 1339051,
+  "hagezi_doh_vpn": 16415,
+  "hand_list": 28,
+  "list_a": 102483,
+  "list_b": 436116,
+  "list_c": {
+   "raw": 4591377,
+   "without_blogspot": 965957
+  },
+  "loop_block_extra": 6388,
+  "loop_bypass_extra": 3012,
+  "nrd": {
+   "days_found": 14,
+   "days_requested": 14,
+   "entries": 1479
+  },
+  "pax_always": 92,
+  "pax_zones": 3,
+  "single_label": 4,
+  "union": 1346961,
+  "verified_block_extra": 8690,
+  "verified_bypass_extra": 313
+ },
  "code": "d3495c2cc672488a31af5d28e6c712d6e0828278",
+ "discovery": {
+  "certificates": 396,
+  "chrome_ranked": 4797,
+  "curated": 2621,
+  "links": 1931,
+  "lookalikes": 3000,
+  "majestic": 746,
+  "new_registrations": 887,
+  "project_sites": 1022,
+  "ranked": 2020,
+  "vpn_category": 6028
+ },
+ "entries": {
+  "pax-block": 1339051,
+  "pax-bypass": 19461,
+  "pax-nrd": 1477
+ },
  "failures": [
-  "the run stopped: TimeoutError: The read operation timed out"
+  "1 known-good sites would be blocked"
  ],
- "finished_at": "2026.1203.0141",
+ "finished_at": "2026.1204.0406",
+ "known_good": {
+  "encoded": "H4sIAAAAAAACA4tWyktNLE7Vy0stUYoFAFWY1GYNAAAA",
+  "known_good_blocked": 1,
+  "uk57_blocked": 0
+ },
  "last_version": "2026.1201.2018",
  "ok": false,
- "started_at": "2026.1203.0128",
- "version": "2026.1203.0128"
+ "started_at": "2026.1204.0349",
+ "verification": {
+  "added_proxy": 59,
+  "added_restricted": 512,
+  "checked": 1500,
+  "proxy_checked": 205,
+  "proxy_gone": 97,
+  "rechecked_dropped": 4,
+  "waiting": {
+   "proxy": 97,
+   "restricted": 2063
+  }
+ },
+ "version": "2026.1204.0349"
 }
