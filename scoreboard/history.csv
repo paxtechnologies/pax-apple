@@ -64,3 +64,4 @@ version,result,last_version,pax_block,pax_bypass,pax_nrd,added_restricted,added_
 2026.1203.0128,refused,2026.1201.2018,,,,,,,,,,,,,,,,,,,,,,the run stopped: TimeoutError: The read operation timed out,,,,
 2026.1204.0349,refused,2026.1201.2018,1339051,19461,1477,512,59,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
 2026.1205.1126,refused,2026.1201.2018,1345308,19461,1494,608,9,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
+2026.1206.1118,refused,2026.1201.2018,1346695,19496,1498,343,16,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
