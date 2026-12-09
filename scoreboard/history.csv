@@ -67,3 +67,4 @@ version,result,last_version,pax_block,pax_bypass,pax_nrd,added_restricted,added_
 2026.1206.1118,refused,2026.1201.2018,1346695,19496,1498,343,16,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
 2026.1207.1232,refused,2026.1201.2018,1348997,19495,1550,300,14,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
 2026.1208.1353,refused,2026.1201.2018,1351695,19067,1549,20,214,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
+2026.1209.1551,refused,2026.1201.2018,1355429,19102,509,0,46,,,,,,,,,,,,,,,,,"pax-nrd: 509 entries, more than 60% below the bundled lists (1319)",,,,
