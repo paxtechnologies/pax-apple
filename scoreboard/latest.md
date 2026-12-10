@@ -1,10 +1,10 @@
-# Filter workflow: 2026.1209.1551 (refused)
+# Filter workflow: 2026.1210.1737 (refused)
 
 Built against the last published lists 2026.1201.2018.
 
 Not published because:
 
-- pax-nrd: 509 entries, more than 60% below the bundled lists (1319)
+- 1 known-good sites would be blocked
 
 | set | n | reference blocks | this pack | last pack |
 |---|---|---|---|---|
@@ -13,8 +13,8 @@ Not published because:
 | web proxies (fresh held-out sample) | - | - | - | - |
 | ordinary sites (blocked, reference open) | - | - | - | - |
 
-Everyday UK sites blocked: None. Known-good blocked: None. New blocks in the Tranco top 10k: None (held back: None).
-Homepage-checked additions tonight: 0 restricted, 46 proxies.
-Proxy discovery tonight: links 1919, project sites 980, curated 2623, chrome ranked 4824, majestic 747, new registrations 338, ranked 1984, vpn category 6029, certificates 508, lookalikes 3000.
+Everyday UK sites blocked: 0. Known-good blocked: 1. New blocks in the Tranco top 10k: None (held back: None).
+Homepage-checked additions tonight: 0 restricted, 40 proxies.
+Proxy discovery tonight: links 1890, project sites 980, curated 2629, chrome ranked 4812, majestic 742, new registrations 440, ranked 1981, vpn category 6029, certificates 220, lookalikes 3000.
 
 Site names in latest.json are encoded (gzip + base64 JSON), never plain text.
