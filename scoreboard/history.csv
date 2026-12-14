@@ -72,3 +72,4 @@ version,result,last_version,pax_block,pax_bypass,pax_nrd,added_restricted,added_
 2026.1211.1857,refused,2026.1201.2018,1353747,19208,729,110,72,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
 2026.1212.1739,refused,2026.1201.2018,,,,,,,,,,,,,,,,,,,,,,the run stopped: URLError: <urlopen error timed out>,,,,
 2026.1213.1657,refused,2026.1201.2018,1355750,19272,885,9,33,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
+2026.1214.1821,refused,2026.1201.2018,1355851,19150,953,41,27,0,1,,,,,,,,,,,,,,,1 known-good sites would be blocked,,,,
