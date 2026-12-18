@@ -1,4 +1,4 @@
-# Filter workflow: 2026.1217.0910 (refused)
+# Filter workflow: 2026.1218.0904 (refused)
 
 Built against the last published lists 2026.1201.2018.
 
@@ -14,7 +14,7 @@ Not published because:
 | ordinary sites (blocked, reference open) | - | - | - | - |
 
 Everyday UK sites blocked: 0. Known-good blocked: 1. New blocks in the Tranco top 10k: None (held back: None).
-Homepage-checked additions tonight: 1 restricted, 23 proxies.
-Proxy discovery tonight: links 1977, project sites 975, curated 2629, chrome ranked 4820, majestic 740, new registrations 1122, ranked 1962, vpn category 6029, certificates 668, lookalikes 3000.
+Homepage-checked additions tonight: 0 restricted, 40 proxies.
+Proxy discovery tonight: links 1866, project sites 966, curated 2630, chrome ranked 4953, majestic 741, new registrations 1168, ranked 1978, vpn category 6029, certificates 6, lookalikes 3000.
 
 Site names in latest.json are encoded (gzip + base64 JSON), never plain text.
