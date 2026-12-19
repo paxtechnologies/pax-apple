@@ -1,51 +1,51 @@
 {
  "build": {
-  "bypass": 18988,
-  "final": 1353828,
-  "hagezi_doh_vpn": 15442,
+  "bypass": 19032,
+  "final": 1356740,
+  "hagezi_doh_vpn": 15432,
   "hand_list": 28,
-  "list_a": 100855,
-  "list_b": 449713,
+  "list_a": 101304,
+  "list_b": 452862,
   "list_c": {
    "raw": 4591378,
    "without_blogspot": 965957
   },
-  "loop_block_extra": 7838,
-  "loop_bypass_extra": 3593,
+  "loop_block_extra": 7860,
+  "loop_bypass_extra": 3651,
   "nrd": {
    "days_found": 14,
    "days_requested": 14,
-   "entries": 1435
+   "entries": 1450
   },
   "pax_always": 92,
   "pax_zones": 3,
   "single_label": 4,
-  "union": 1361666,
+  "union": 1364586,
   "verified_block_extra": 8690,
   "verified_bypass_extra": 313
  },
  "code": "d3495c2cc672488a31af5d28e6c712d6e0828278",
  "discovery": {
   "certificates": 6,
-  "chrome_ranked": 4953,
-  "curated": 2630,
-  "links": 1866,
+  "chrome_ranked": 5195,
+  "curated": 2634,
+  "links": 2189,
   "lookalikes": 3000,
-  "majestic": 741,
-  "new_registrations": 1168,
-  "project_sites": 966,
-  "ranked": 1978,
-  "vpn_category": 6029
+  "majestic": 736,
+  "new_registrations": 1179,
+  "project_sites": 958,
+  "ranked": 1998,
+  "vpn_category": 6030
  },
  "entries": {
-  "pax-block": 1353828,
-  "pax-bypass": 18988,
-  "pax-nrd": 1433
+  "pax-block": 1356740,
+  "pax-bypass": 19032,
+  "pax-nrd": 1448
  },
  "failures": [
   "1 known-good sites would be blocked"
  ],
- "finished_at": "2026.1218.0916",
+ "finished_at": "2026.1219.0903",
  "known_good": {
   "encoded": "H4sIAAAAAAACA4tWyktNLE7Vy0stUYoFAFWY1GYNAAAA",
   "known_good_blocked": 1,
@@ -53,18 +53,18 @@
  },
  "last_version": "2026.1201.2018",
  "ok": false,
- "started_at": "2026.1218.0904",
+ "started_at": "2026.1219.0851",
  "verification": {
-  "added_proxy": 40,
-  "added_restricted": 0,
-  "checked": 157,
-  "proxy_checked": 157,
-  "proxy_gone": 83,
-  "rechecked_dropped": 9,
+  "added_proxy": 53,
+  "added_restricted": 22,
+  "checked": 289,
+  "proxy_checked": 178,
+  "proxy_gone": 79,
+  "rechecked_dropped": 4,
   "waiting": {
-   "proxy": 83,
+   "proxy": 79,
    "restricted": 0
   }
  },
- "version": "2026.1218.0904"
+ "version": "2026.1219.0851"
 }
